@@ -66,6 +66,11 @@
               {
                 "editor": "Bill Yunke Zhang",
                 "editorURL": "https://github.com/Bill-Yunke-Zhang"
+              },
+              
+              {
+                "editor": "Sishen Liu",
+                "editorURL": "https://github.com/Stonelss2023"
               }
               
             ],
@@ -156,7 +161,7 @@
   <li>A Fully-Connected (Linear) Layer in PyTorch</li>
 </ul>
 
-<p>A single-layer network combines inputs using weights and bias, applies an activation function, and produces an output. The perceptron creates a linear decision boundary and the Perceptron Learning Algorithm updates the model for misclassifications.</p>
+<p>A single-layer network combines inputs using weights and bias, applies an activation function, and produces an output <d-cite key="lengerich2026"></d-cite>. The perceptron creates a linear decision boundary and the Perceptron Learning Algorithm updates the model for misclassifications.</p>
 
 <hr />
 
@@ -188,7 +193,7 @@ a = a(z).
 
 <h3 id="31-continuous-weighting">3.1 Continuous Weighting</h3>
 
-<p>A perceptron combines many inputs using continuous weights before applying an activation function. The weighted inputs are summed to produce the net input, which is then passed through an activation function to determine the output of the perceptron.</p>
+<p>A perceptron combines many inputs using continuous weights before applying an activation function <d-cite key="rosenblatt1958"></d-cite>. The weighted inputs are summed to produce the net input, which is then passed through an activation function to determine the output of the perceptron.</p>
 
 <d-math block="">
 net = \sum_{i=0}^{n} w_i x_i.
@@ -225,7 +230,7 @@ net = \sum_{i=0}^{n} w_i x_i.
 <p>The classic perceptron has several limitations:</p>
 <ul>
   <li>It is a <strong>linear</strong> classifier, so it cannot have non-linear decision boundaries.</li>
-  <li>It is a <strong>binary</strong> classifier with a single linear boundary, so it cannot solve the XOR problem.</li>
+  <li>It is a <strong>binary</strong> classifier with a single linear boundary, so it cannot solve the XOR problem <d-cite key="minsky1969"></d-cite>.</li>
   <li>It does not converge if the classes are not linearly separable (but is guaranteed to converge otherwise).</li>
   <li>There are many “optimal” solutions in terms of 0/1 loss on the training data, and most of them will not be optimal in terms of generalization performance.</li>
 </ul>
@@ -284,6 +289,22 @@ D = (\langle x^{[1]}, y^{[1]}\rangle, \langle x^{[2]}, y^{[2]}\rangle, \ldots, \
 
 <p>If this is done for all points, eventually we reach a boundary that satisfies all points if the data is linearly separable.</p>
 
+<figure id="perceptron-update" class="l-body-outset">
+  <div class="row">
+    <div class="col three">
+      <img src="/dgm-fall-2026/assets/img/notes/lecture-04/perceptron-update.svg" alt="A decision boundary with the weight vector drawn perpendicular to it, a misclassified point, and the rotated boundary that results from adding the input vector to the weight vector." />
+    </div>
+  </div>
+  <figcaption>
+    <strong>One update, drawn.</strong>
+    The weight vector $\mathbf{w}$ is perpendicular to the boundary $\mathbf{w}\cdot\mathbf{x}=0$.
+    The point $\mathbf{x}$ has target 1 but falls on the negative side, so the error is $+1$ and
+    $\mathbf{x}$ is added to $\mathbf{w}$. The sum is the diagonal of the parallelogram (dashed),
+    and because the boundary stays perpendicular to the weight vector, it rotates with it —
+    far enough, here, to put $\mathbf{x}$ on the correct side.
+  </figcaption>
+</figure>
+
 <h3 id="53-pla-mle--map">5.3 PLA, MLE &amp; MAP</h3>
 
 <p>The perceptron learning algorithm involves neither MLE nor MAP. This is because:</p>
@@ -294,6 +315,70 @@ D = (\langle x^{[1]}, y^{[1]}\rangle, \langle x^{[2]}, y^{[2]}\rangle, \ldots, \
   <li>It also does not try to maximize any of its parameters. Several suitable decision boundaries can be found by the PLA for some linearly separable data, but it does not try to find the one that’s the most distant from all neighboring points.</li>
   <li>You cannot optimize over the threshold function because the gradient is either undefined or 0</li>
 </ul>
+
+<p>But the question the slides pose next is the interesting one: <em>could</em> we define a likelihood and get MLE after all? The answer is yes, and the change required is remarkably small.</p>
+
+<h4 id="recovering-a-likelihood-the-sigmoid">Recovering a likelihood: the sigmoid</h4>
+
+<p>Replace the step function with the sigmoid of Section 3.2. The output $\sigma(\mathbf{w}^T\mathbf{x})$ now lies strictly in $(0,1)$, which lets us read it as a probability:</p>
+
+<d-math block="">
+P(y=1 \mid \mathbf{x}, \mathbf{w}) = \sigma(\mathbf{w}^T\mathbf{x}).
+</d-math>
+
+<p>Each label is then a Bernoulli draw, and for a dataset of $n$ independent examples the likelihood is</p>
+
+<d-math block="">
+L(\mathbf{w}) = \prod_{i=1}^{n} \sigma(\mathbf{w}^T\mathbf{x}^{[i]})^{\,y^{[i]}}\bigl(1-\sigma(\mathbf{w}^T\mathbf{x}^{[i]})\bigr)^{\,1-y^{[i]}}.
+</d-math>
+
+<p>Taking logs turns the product into a sum:</p>
+
+<d-math block="">
+\ell(\mathbf{w}) = \sum_{i=1}^{n} \Bigl[\, y^{[i]}\log \sigma(\mathbf{w}^T\mathbf{x}^{[i]}) + (1-y^{[i]})\log\bigl(1-\sigma(\mathbf{w}^T\mathbf{x}^{[i]})\bigr) \Bigr].
+</d-math>
+
+<p>Maximizing $\ell$ by gradient ascent is MLE, and $-\ell$ is exactly the binary cross-entropy loss minimized in practice. The model this produces is <strong>logistic regression</strong> <d-cite key="cox1958"></d-cite>.</p>
+
+<p>So the distance between the classic perceptron and a fully probabilistic model is one activation function. The step function destroys both the likelihood and the gradient; the sigmoid restores both at once.</p>
+
+<h4 id="adding-a-prior-map">Adding a prior: MAP</h4>
+
+<p>MAP estimation maximizes the posterior rather than the likelihood:</p>
+
+<d-math block="">
+p(\mathbf{w} \mid \mathcal{D}) \propto p(\mathcal{D} \mid \mathbf{w})\, p(\mathbf{w}).
+</d-math>
+
+<p>Take a zero-centered isotropic Gaussian prior, $\mathbf{w} \sim \mathcal{N}(\mathbf{0}, \tau^2 \mathbf{I})$. Its log density is</p>
+
+<d-math block="">
+\log p(\mathbf{w}) = -\frac{\lVert \mathbf{w} \rVert_2^2}{2\tau^2} + \text{const},
+</d-math>
+
+<p>so minimizing the negative log posterior gives</p>
+
+<d-math block="">
+-\ell(\mathbf{w}) + \frac{1}{2\tau^2}\lVert \mathbf{w} \rVert_2^2 .
+</d-math>
+
+<p>The prior contributes an $L_2$ penalty on the weights — a zero-centered Gaussian prior <em>is</em> weight decay, with strength $1/\tau^2$. A tight prior (small $\tau$) pulls the weights hard toward zero; as $\tau \to \infty$ the prior flattens and MAP reduces to MLE.</p>
+
+<h3 id="54-parallel-histories">5.4 Parallel Histories</h3>
+
+<p>Two research communities arrived at nearly the same model from different directions, and the naming reflects who told the story rather than who got there first <d-cite key="goodfellow2016"></d-cite>.</p>
+
+<ul>
+  <li><strong>1838</strong> — Verhulst introduces the logistic function, to model population growth <d-cite key="verhulst1838"></d-cite>.</li>
+  <li><strong>1943</strong> — McCulloch &amp; Pitts propose logic neurons, with no learning rule.</li>
+  <li><strong>1944</strong> — Berkson introduces the logit <d-cite key="berkson1944"></d-cite>.</li>
+  <li><strong>1957–58</strong> — Rosenblatt’s perceptron pairs a neuron with a learning rule (connectionism) <d-cite key="rosenblatt1958"></d-cite>.</li>
+  <li><strong>1958</strong> — Cox frames logistic regression as general regression (statistics) <d-cite key="cox1958"></d-cite>.</li>
+  <li><strong>1969</strong> — Minsky &amp; Papert publish the perceptron’s limits, XOR among them <d-cite key="minsky1969"></d-cite>.</li>
+  <li><strong>1986</strong> — Rumelhart, Hinton &amp; Williams combine backpropagation with sigmoids <d-cite key="rumelhart1986"></d-cite>, which can be read as solving the 1969 problem by stacking the 1958 model and doing MLE by gradient ascent through the chain rule.</li>
+</ul>
+
+<p>Why, then, is the perceptron rather than logistic regression treated as the ancestor of deep learning, given that the sigmoid version is the one that actually trains by gradient ascent? Rosenblatt’s framing was biological rather than statistical, it shipped with a learning rule and a hardware prototype (the Mark I Perceptron), and “neuron” carries a narrative that “logistic model” does not. The architectural vocabulary followed the metaphor. Had the statisticians won the naming argument, the field might speak of multi-layer logistic models instead.</p>
 
 <h2 id="6-notational-conventions-for-neural-networks">6. Notational Conventions for Neural Networks</h2>
 

@@ -60,6 +60,25 @@
             ],
             "editors": [
               
+              {
+                "editor": "Enyi Hu",
+                "editorURL": "https://github.com/enyihu928-droid"
+              },
+              
+              {
+                "editor": "Dharini Venkatesan"
+              },
+              
+              {
+                "editor": "Zhixian He",
+                "editorURL": "https://github.com/zhe327"
+              },
+              
+              {
+                "editor": "Balkan Yildirim",
+                "editorURL": "https://github.com/bal-yil"
+              }
+              
             ],
             "katex": {
               "delimiters": [
@@ -235,7 +254,7 @@ P_\theta(X) = \prod_i \prod_t P_\theta(X_{i,t} \mid X_{i,&lt;t}),
   <tbody>
     <tr>
       <td>Token ids</td>
-      <td>integers in <d-math>\{0,\dots,V-1\}</d-math></td>
+      <td>integers <d-math>0, 1, \ldots, V-1</d-math></td>
       <td><d-math>B \times T</d-math></td>
     </tr>
     <tr>
@@ -274,7 +293,10 @@ P_\theta(X) = \prod_i \prod_t P_\theta(X_{i,t} \mid X_{i,&lt;t}),
   <li>The softmax turns the logits into a distribution over the vocabulary, i.e. <d-math>P_\theta(x_{t+1} \mid x_{\le t})</d-math> at every position.</li>
 </ul>
 
-<p>Because of the causal mask, <strong>one forward pass gives a next-token distribution at every position.</strong> During training every position is scored against its true next token. During generation only the <strong>last</strong> position is used.</p>
+<p>Because of the causal mask, <strong>one forward pass gives a next-token distribution at every position.</strong> During training every position is scored against its true next token. During ordinary one-token-at-a-time generation, only the
+<strong>last</strong> position is used to select the next token. Speculative
+decoding instead evaluates multiple proposed positions
+(Section 4.1).</p>
 
 <p><strong>“It’s all matrix multiplication.”</strong> The forward pass multiplies by an embedding matrix, runs blocks made of <d-math>QK^\top</d-math> products, softmaxes and value products, and applies linear layers. The backward pass of a linear layer is again matrix multiplication (with transposed weights). This is why GPUs and TPUs, which excel at repeated matrix multiplication, are the hardware for LLMs.</p>
 
@@ -286,6 +308,60 @@ P_\theta(X) = \prod_i \prod_t P_\theta(X_{i,t} \mid X_{i,&lt;t}),
   <li><strong>Cross-entropy is the MLE objective.</strong> Averaging <d-math>-\log P_\theta(\text{true next token})</d-math> over positions is exactly the (negated, averaged) log-likelihood from Section 2.2.</li>
   <li><strong>Sanity check.</strong> At initialization the model should be close to uniform over the vocabulary, so the initial loss should be about <d-math>\ln V</d-math>. For a 65-character vocabulary, <d-math>\ln 65 \approx 4.17</d-math>; the in-class run started at 4.3 (Section 6).</li>
 </ul>
+
+<h4 id="worked-example-from-next-token-probabilities-to-training-loss">Worked example: from next-token probabilities to training loss</h4>
+
+<p>Consider a four-token training sequence <code class="language-plaintext highlighter-rouge">A B C D</code>. The input is <code class="language-plaintext highlighter-rouge">A B C</code>, and its target is <code class="language-plaintext highlighter-rouge">B C D</code>. Even though the full input is passed to the model at once, the causal mask makes the prediction at each position depend only on the prefix shown below. Suppose the model assigns the following probabilities to the correct next tokens:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Input visible to the prediction</th>
+      <th>True next token</th>
+      <th style="text-align: right">Probability of true token</th>
+      <th style="text-align: right">Negative log-likelihood</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">A</code></td>
+      <td><code class="language-plaintext highlighter-rouge">B</code></td>
+      <td style="text-align: right">0.50</td>
+      <td style="text-align: right">0.6931</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">A B</code></td>
+      <td><code class="language-plaintext highlighter-rouge">C</code></td>
+      <td style="text-align: right">0.25</td>
+      <td style="text-align: right">1.3863</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">A B C</code></td>
+      <td><code class="language-plaintext highlighter-rouge">D</code></td>
+      <td style="text-align: right">0.80</td>
+      <td style="text-align: right">0.2231</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The conditional probability of the continuation <code class="language-plaintext highlighter-rouge">B C D</code> given <code class="language-plaintext highlighter-rouge">A</code> is the product of these three probabilities, whereas the training loss is the average of their negative natural logarithms:</p>
+
+<d-math block="">
+\begin{aligned}
+P_\theta(B,C,D\mid A) &amp;= 0.50\cdot0.25\cdot0.80=0.10,\\
+\mathcal{L} &amp;= -\frac{\log(0.50)+\log(0.25)+\log(0.80)}{3}\\
+&amp;=-\frac{\log(0.10)}{3}\approx 0.7675.
+\end{aligned}
+</d-math>
+
+<p>This is the objective on slide 12 for one sequence with three prediction positions. A related evaluation metric is <strong>perplexity</strong>, the exponential of the average negative log-likelihood. Here it is <d-math>\exp(0.7675)\approx 2.154</d-math>. A uniform model over a vocabulary of size <d-math>V</d-math> has loss <d-math>\log V</d-math> and perplexity <d-math>V</d-math>. Perplexities are most directly comparable when computed with the same tokenizer and evaluation data.</p>
+
+<p>For a batch with logits of shape <code class="language-plaintext highlighter-rouge">(B, T, V)</code> and target token IDs of shape <code class="language-plaintext highlighter-rouge">(B, T)</code>, the implementation in Section 6.1 flattens the first two axes:</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">loss</span> <span class="o">=</span> <span class="n">F</span><span class="p">.</span><span class="n">cross_entropy</span><span class="p">(</span><span class="n">logits</span><span class="p">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">V</span><span class="p">),</span> <span class="n">targets</span><span class="p">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+</code></pre></div></div>
+
+<p>The targets contain integer token IDs, not probability vectors. <code class="language-plaintext highlighter-rouge">cross_entropy</code> expects raw logits and internally computes the log-softmax, selects the log-probability of each correct token, and averages the negative values. Applying softmax first would therefore give the wrong objective.</p>
 
 <h3 id="33-where-do-the-parameters-live">3.3 Where do the parameters live?</h3>
 
@@ -383,7 +459,171 @@ P_\theta(X) = \prod_i \prod_t P_\theta(X_{i,t} \mid X_{i,&lt;t}),
   <li><strong>Top-<d-math>k</d-math></strong> keeps only the <d-math>k</d-math> most likely tokens, renormalizes, and samples among them. <strong>Top-<d-math>p</d-math></strong> (nucleus) sampling keeps the smallest set of tokens whose total probability is at least <d-math>p</d-math>.</li>
 </ul>
 
-<p><strong>Why one token at a time?</strong> Each step’s input includes the token just sampled, which does not exist until the previous step finishes. Training is parallel across positions (teacher forcing), but generation is inherently sequential. Getting around this requires a different model altogether; for example, <em>diffusion language models</em> try to generate all positions jointly, borrowing ideas from the diffusion lecture. Today’s dominant LLMs are still autoregressive.</p>
+<p><strong>Why one token at a time?</strong> In ordinary autoregressive decoding,
+each sampled token becomes part of the context for the next
+prediction. Training can process known target positions in
+parallel, whereas generation must resolve these dependencies.
+However, this does not require one expensive target-model
+invocation per output token.</p>
+
+<h3 id="41-speculative-decoding-propose-verify-and-correct">4.1 Speculative Decoding: Propose, Verify, and Correct</h3>
+
+<p>Speculative decoding can accelerate an existing autoregressive
+model without changing its architecture or retraining it.</p>
+<d-cite key="leviathan2023speculative"></d-cite>
+
+<ol>
+  <li>A cheaper draft model proposes several tokens.</li>
+  <li>The target model evaluates the proposed continuation in
+parallel using causal attention.</li>
+  <li>An acceptance-and-correction procedure accepts a prefix of
+the proposal and corrects the first rejected token.</li>
+</ol>
+
+<p>For exact speculative sampling, a proposed token y is accepted
+with probability</p>
+
+<d-math block="">
+\min\left(1,\frac{p(y)}{q(y)}\right),
+</d-math>
+
+<p>where p and q are the target and draft distributions conditioned
+on the same preceding tokens. At rejection, the replacement is
+sampled from the normalized positive part of p minus q, not
+simply from p.</p>
+
+<p>The complete algorithm preserves the target sampling distribution.
+It does not remove autoregressive dependence or guarantee a
+speedup: performance depends on acceptance rates and execution
+costs. Thus, changing the decoding algorithm can reduce target-model
+calls without replacing the autoregressive model.</p>
+
+<h3 id="41-worked-example-temperature-top-k-and-top-p">4.1 Worked example: temperature, top-k and top-p</h3>
+
+<p>The temperature distributions illustrated on slide 14 follow directly from the softmax. If the vocabulary logits at the last position are <d-math>z_1,\ldots,z_V</d-math>, the sampling probability for token <d-math>i</d-math> at temperature <d-math>\tau&gt;0</d-math> is</p>
+
+<d-math block="">
+p_\tau(i)=\frac{\exp(z_i/\tau)}{\sum_{j=1}^{V}\exp(z_j/\tau)},
+\qquad
+\frac{p_\tau(i)}{p_\tau(j)}=\exp\!\left(\frac{z_i-z_j}{\tau}\right).
+</d-math>
+
+<p>The ratio explains why temperature changes confidence without changing the ordering of tokens: a smaller positive temperature amplifies a logit difference, while a larger temperature reduces its effect. With a unique largest logit, the distribution approaches greedy decoding as the temperature tends to zero; as the temperature tends to infinity, it approaches a uniform distribution over the vocabulary.</p>
+
+<p>For a toy vocabulary of four tokens <code class="language-plaintext highlighter-rouge">A</code>, <code class="language-plaintext highlighter-rouge">B</code>, <code class="language-plaintext highlighter-rouge">C</code>, <code class="language-plaintext highlighter-rouge">D</code>, choose logits <d-math>(\log 8,\log 4,\log 2,0)</d-math>. At temperature 1, exponentiating gives the unnormalized weights (8, 4, 2, 1), so the normalization constant is 15. At temperature 0.5, those weights are squared, giving (64, 16, 4, 1). The resulting probabilities are:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Token</th>
+      <th style="text-align: right">Temperature 0.5</th>
+      <th style="text-align: right">Temperature 1</th>
+      <th style="text-align: right">Temperature 2</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>A</td>
+      <td style="text-align: right">0.7529</td>
+      <td style="text-align: right">0.5333</td>
+      <td style="text-align: right">0.3905</td>
+    </tr>
+    <tr>
+      <td>B</td>
+      <td style="text-align: right">0.1882</td>
+      <td style="text-align: right">0.2667</td>
+      <td style="text-align: right">0.2761</td>
+    </tr>
+    <tr>
+      <td>C</td>
+      <td style="text-align: right">0.0471</td>
+      <td style="text-align: right">0.1333</td>
+      <td style="text-align: right">0.1953</td>
+    </tr>
+    <tr>
+      <td>D</td>
+      <td style="text-align: right">0.0118</td>
+      <td style="text-align: right">0.0667</td>
+      <td style="text-align: right">0.1381</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Top-k:</strong> At temperature 1 with <d-math>k=2</d-math>, retain A and B, whose combined probability is 0.8. Renormalizing gives probabilities <d-math>(2/3,1/3,0,0)</d-math>. In logit space this is equivalent to setting all excluded logits to negative infinity before softmax.</p>
+
+<p><strong>Top-p:</strong> At temperature 1 with nucleus threshold <d-math>p=0.9</d-math>, the cumulative probabilities in descending order are approximately 0.5333, 0.8000, 0.9333 and 1. The first three tokens are required to reach the threshold. Renormalizing their original weights yields <d-math>(8/14,4/14,2/14,0)</d-math>.</p>
+
+<p>Unlike top-k, the number of tokens retained by top-p depends on the shape of the distribution:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Temperature</th>
+      <th>Tokens retained by top-p = 0.9</th>
+      <th style="text-align: right">Original cumulative probability retained</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>0.5</td>
+      <td>A, B</td>
+      <td style="text-align: right">0.9412</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>A, B, C</td>
+      <td style="text-align: right">0.9333</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>A, B, C, D</td>
+      <td style="text-align: right">1.0000</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>This reproduces the qualitative behavior of the three distributions on slide 14: raising the temperature spreads probability across more candidates, so a fixed nucleus threshold can require more tokens. The nucleus includes the token that first reaches or crosses the threshold; dropping that token would leave too little probability mass.</p>
+
+<h3 id="42-implementing-the-sampling-step">4.2 Implementing the sampling step</h3>
+
+<p>The <code class="language-plaintext highlighter-rouge">generate</code> method in Section 6.1 samples directly from softmax. The following helper extends that step with temperature and either top-k or top-p filtering. Its input is the last-position logits of shape <code class="language-plaintext highlighter-rouge">(B, V)</code>, and it returns one token ID per sequence, of shape <code class="language-plaintext highlighter-rouge">(B, 1)</code>.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="kn">import</span> <span class="nn">torch</span>
+<span class="kn">import</span> <span class="nn">torch.nn.functional</span> <span class="k">as</span> <span class="n">F</span>
+
+<span class="o">@</span><span class="n">torch</span><span class="p">.</span><span class="n">no_grad</span><span class="p">()</span>
+<span class="k">def</span> <span class="nf">sample_next</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">top_k</span><span class="o">=</span><span class="bp">None</span><span class="p">,</span> <span class="n">top_p</span><span class="o">=</span><span class="bp">None</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">temperature</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">logits</span><span class="p">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="bp">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">temperature</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="nb">ValueError</span><span class="p">(</span><span class="s">"temperature must be nonnegative"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">top_k</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">None</span> <span class="ow">and</span> <span class="n">top_p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="nb">ValueError</span><span class="p">(</span><span class="s">"choose top-k or top-p, not both"</span><span class="p">)</span>
+
+    <span class="n">scores</span> <span class="o">=</span> <span class="n">logits</span> <span class="o">/</span> <span class="n">temperature</span>
+    <span class="k">if</span> <span class="n">top_k</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">top_k</span> <span class="o">&lt;=</span> <span class="n">scores</span><span class="p">.</span><span class="n">size</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="nb">ValueError</span><span class="p">(</span><span class="s">"top_k must be between 1 and vocab size"</span><span class="p">)</span>
+        <span class="n">scores</span><span class="p">,</span> <span class="n">ids</span> <span class="o">=</span> <span class="n">scores</span><span class="p">.</span><span class="n">topk</span><span class="p">(</span><span class="n">top_k</span><span class="p">,</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">top_p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">top_p</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="nb">ValueError</span><span class="p">(</span><span class="s">"top_p must be in (0, 1]"</span><span class="p">)</span>
+        <span class="n">scores</span><span class="p">,</span> <span class="n">ids</span> <span class="o">=</span> <span class="n">scores</span><span class="p">.</span><span class="n">sort</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">descending</span><span class="o">=</span><span class="bp">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">top_p</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">cumulative</span> <span class="o">=</span> <span class="n">F</span><span class="p">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">).</span><span class="n">cumsum</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">remove</span> <span class="o">=</span> <span class="n">cumulative</span> <span class="o">&gt;=</span> <span class="n">top_p</span>
+            <span class="c1"># Shift the mask to keep the token crossing the threshold.
+</span>            <span class="n">remove</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">cat</span><span class="p">((</span><span class="n">torch</span><span class="p">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">remove</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">]),</span>
+                                <span class="n">remove</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">scores</span> <span class="o">=</span> <span class="n">scores</span><span class="p">.</span><span class="n">masked_fill</span><span class="p">(</span><span class="n">remove</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s">'-inf'</span><span class="p">))</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">torch</span><span class="p">.</span><span class="n">multinomial</span><span class="p">(</span><span class="n">F</span><span class="p">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+
+    <span class="n">sampled</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">multinomial</span><span class="p">(</span><span class="n">F</span><span class="p">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">ids</span><span class="p">.</span><span class="n">gather</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">sampled</span><span class="p">)</span>
+</code></pre></div></div>
+
+<p>After sorting or selecting the top logits, the sampled index refers to the reduced or reordered vocabulary, so <code class="language-plaintext highlighter-rouge">gather</code> maps it back to the original token ID. The final softmax renormalizes over the retained tokens. In greedy mode we take the argmax directly instead of dividing by zero. These choices alter the distribution used at inference without updating any learned model parameters.</p>
 
 <h2 id="5-the-kv-cache-dont-recompute-the-past">5. The KV cache: don’t recompute the past</h2>
 
@@ -398,6 +638,43 @@ P_\theta(X) = \prod_i \prod_t P_\theta(X_{i,t} \mid X_{i,&lt;t}),
 <p>or about 9.7 GB for a single 2,048-token context. Generation is therefore limited by <strong>memory, not arithmetic</strong>, which motivates the KV-shrinking attention variants GQA and MLA (Section 9).</p>
 
 <p>In industry, the cache is also an important cost lever: when many requests share the same prefix, providers can reuse cached keys and values, and cache hit rates are tracked as a way to lower inference costs.</p>
+
+<h3 id="51-when-can-cached-keys-and-values-be-reused">5.1 When can cached keys and values be reused?</h3>
+
+<p>KV caching reuses earlier computations. During inference with fixed model weights, appending tokens leaves an unchanged causal prefix’s representations unchanged. Reuse also requires consistent token positions and attention context.</p>
+
+<p>The teaching implementation in Section 6.1 needs special care: <code class="language-plaintext highlighter-rouge">generate</code> crops the input to the last <code class="language-plaintext highlighter-rouge">block_size</code> tokens, while <code class="language-plaintext highlighter-rouge">forward</code> assigns positions using <code class="language-plaintext highlighter-rouge">torch.arange(T)</code>.</p>
+
+<p>For example, let <code class="language-plaintext highlighter-rouge">block_size = 4</code>:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Forward pass</th>
+      <th>Tokens at positions 0, 1, 2, 3</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Before the window shifts</td>
+      <td>A, B, C, D</td>
+    </tr>
+    <tr>
+      <td>After appending E and cropping</td>
+      <td>B, C, D, E</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Token B moves from position 1 to position 0. Its input therefore changes from its token embedding plus position embedding 1 to its token embedding plus position embedding 0. Its previously cached keys and values are generally no longer valid for the recomputed window.</p>
+
+<p>There is also a context change: cached representations in deeper layers may retain information from A, whereas recomputing B, C, D, E excludes A entirely.</p>
+
+<p>Consequently, dropping A’s cache entries and processing only E does not generally reproduce this teaching implementation’s output.</p>
+
+<p>Before cropping occurs, an appropriately implemented cache can reuse the unchanged prefix, assigning each new token its next position. Once the window shifts, recomputing the retained window preserves the behavior of the code shown here. Models designed for sliding-window attention require their own compatible position, mask, and cache-update rules.</p>
+
+<p>References: <a href="https://github.com/AdaptInfer/easy-gpt/blob/main/gpt_zero.py">EasyGPT implementation</a> and <a href="https://huggingface.co/docs/transformers/cache_explanation">Hugging Face: How caching works</a>.</p>
 
 <h2 id="6-lets-write-a-gpt-easygpt">6. Let’s write a GPT: EasyGPT</h2>
 
@@ -477,7 +754,7 @@ P_\theta(X) = \prod_i \prod_t P_\theta(X_{i,t} \mid X_{i,&lt;t}),
 <h3 id="62-training-on-tiny-shakespeare">6.2 Training on Tiny Shakespeare</h3>
 
 <ul>
-  <li><strong>Data.</strong> Tiny Shakespeare has about one million characters and 65 unique characters (52 upper- and lowercase letters plus 13 punctuation and whitespace symbols).</li>
+  <li><strong>Data.</strong> Tiny Shakespeare has about one million characters and 65 unique characters: 52 upper- and lowercase letters plus 13 others (newline, space, the digit <code class="language-plaintext highlighter-rouge">3</code>, and the symbols <code class="language-plaintext highlighter-rouge">! $ &amp; ' , - . : ; ?</code>).</li>
   <li><strong>Tokenization.</strong> Character-level: each character maps to an integer (e.g. <code class="language-plaintext highlighter-rouge">h → 46</code>, <code class="language-plaintext highlighter-rouge">e → 43</code>, <code class="language-plaintext highlighter-rouge">l → 50</code>), and the whole corpus becomes one long integer sequence.</li>
   <li><strong>Examples.</strong> Fixed-length blocks are cut from the sequence; within a block the model predicts the 2nd token from the 1st, the 3rd from the first two, and so on, all in one pass.</li>
   <li><strong>Config.</strong> 4 layers, 4 heads, <d-math>d = 64</d-math>, context 8, vocabulary 65, giving <strong>208,961 parameters</strong>.</li>
@@ -492,7 +769,7 @@ P_\theta(X) = \prod_i \prod_t P_\theta(X_{i,t} \mid X_{i,&lt;t}),
 
 <h3 id="71-gpt-0--gpt-1-2018">7.1 GPT-0 → GPT-1 (2018)</h3>
 
-<p>GPT-1 is the same idea about 500 times larger (117M parameters). <d-cite key="radford2018improving"></d-cite></p>
+<p>GPT-1 is the same idea more than 500 times larger (117M parameters vs. GPT-0’s 0.21M). <d-cite key="radford2018improving"></d-cite></p>
 
 <table>
   <thead>
@@ -607,6 +884,37 @@ P_\theta(X) = \prod_i \prod_t P_\theta(X_{i,t} \mid X_{i,&lt;t}),
   <li>Digits are chunked somewhat arbitrarily. For example, the GPT-2 tokenizer splits <code class="language-plaintext highlighter-rouge">453</code> as <code class="language-plaintext highlighter-rouge">45</code>+<code class="language-plaintext highlighter-rouge">3</code> and <code class="language-plaintext highlighter-rouge">1234567</code> as <code class="language-plaintext highlighter-rouge">123</code>+<code class="language-plaintext highlighter-rouge">45</code>+<code class="language-plaintext highlighter-rouge">67</code>, which complicates arithmetic.</li>
 </ul>
 
+<p>Newer tokenizers handle this differently. The lecture compared GPT-2’s tokenizer with the newer <code class="language-plaintext highlighter-rouge">o200k</code> tokenizer on the same inputs:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Input</th>
+      <th>GPT-2 tokens</th>
+      <th>o200k tokens</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">Students in STAT 453 are learning</code></td>
+      <td><code class="language-plaintext highlighter-rouge">Students</code> <code class="language-plaintext highlighter-rouge">·in</code> <code class="language-plaintext highlighter-rouge">·STAT</code> <code class="language-plaintext highlighter-rouge">·45</code> <code class="language-plaintext highlighter-rouge">3</code> <code class="language-plaintext highlighter-rouge">·are</code> <code class="language-plaintext highlighter-rouge">·learning</code></td>
+      <td><code class="language-plaintext highlighter-rouge">Students</code> <code class="language-plaintext highlighter-rouge">·in</code> <code class="language-plaintext highlighter-rouge">·STAT</code> <code class="language-plaintext highlighter-rouge">·</code> <code class="language-plaintext highlighter-rouge">453</code> <code class="language-plaintext highlighter-rouge">·are</code> <code class="language-plaintext highlighter-rouge">·learning</code></td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">1234567 + 7654321 =</code></td>
+      <td><code class="language-plaintext highlighter-rouge">123</code> <code class="language-plaintext highlighter-rouge">45</code> <code class="language-plaintext highlighter-rouge">67</code> <code class="language-plaintext highlighter-rouge">·+</code> <code class="language-plaintext highlighter-rouge">·7</code> <code class="language-plaintext highlighter-rouge">65</code> <code class="language-plaintext highlighter-rouge">43</code> <code class="language-plaintext highlighter-rouge">21</code> <code class="language-plaintext highlighter-rouge">·=</code></td>
+      <td><code class="language-plaintext highlighter-rouge">123</code> <code class="language-plaintext highlighter-rouge">456</code> <code class="language-plaintext highlighter-rouge">7</code> <code class="language-plaintext highlighter-rouge">·+</code> <code class="language-plaintext highlighter-rouge">·</code> <code class="language-plaintext highlighter-rouge">765</code> <code class="language-plaintext highlighter-rouge">432</code> <code class="language-plaintext highlighter-rouge">1</code> <code class="language-plaintext highlighter-rouge">·=</code></td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">strawberry</code> (after a space)</td>
+      <td><code class="language-plaintext highlighter-rouge">·strawberry</code></td>
+      <td><code class="language-plaintext highlighter-rouge">·strawberry</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Here <code class="language-plaintext highlighter-rouge">·</code> marks a space. <code class="language-plaintext highlighter-rouge">o200k</code> keeps <code class="language-plaintext highlighter-rouge">453</code> whole and splits long numbers into groups of three digits, which is more regular than GPT-2’s splits, but <code class="language-plaintext highlighter-rouge">strawberry</code> is still a single token in both.</p>
+
 <h3 id="73-gpt-1--gpt-2-2019">7.3 GPT-1 → GPT-2 (2019)</h3>
 
 <d-cite key="radford2019language"></d-cite>
@@ -708,7 +1016,7 @@ P_\theta(X) = \prod_i \prod_t P_\theta(X_{i,t} \mid X_{i,&lt;t}),
       <td>2K</td>
       <td>128K</td>
       <td>128K</td>
-      <td>128K</td>
+      <td>128K (trained at 4K, then extended)</td>
     </tr>
     <tr>
       <td>Vocab</td>
@@ -788,6 +1096,225 @@ P_\theta(X) = \prod_i \prod_t P_\theta(X_{i,t} \mid X_{i,&lt;t}),
 
 <p><strong>What has not changed since 2018:</strong> decoder-only, causal self-attention + MLP + residual stream, and next-token cross-entropy pretraining. Since about 2020 the architecture has mostly followed a scale-up recipe with few surprising tricks. The bigger differences between models are in <em>training</em>: building the corpus, and post-training (e.g. reinforcement learning) so that the model does something useful rather than just producing plausible text. These are the topics of the next two lectures.</p>
 
+<h3 id="81-rmsnorm-simplifying-layer-normalization">8.1 RMSNorm: Simplifying Layer Normalization</h3>
+
+<p>Modern GPT architectures often replace LayerNorm with Root Mean Square Normalization (RMSNorm). Unlike LayerNorm, RMSNorm rescales the input without subtracting its mean.</p>
+
+<p>Standard LayerNorm is defined as</p>
+
+<d-math block="">
+\mathrm{LayerNorm}(x)_i =
+\gamma_i \frac{x_i-\mu}{\sqrt{\sigma^2+\epsilon}}+\beta_i,
+</d-math>
+
+<p>where the mean and variance are computed across the hidden dimension.</p>
+
+<p>RMSNorm instead computes the root mean square of the input:</p>
+
+<d-math block="">
+\mathrm{RMS}(x)=
+\sqrt{\frac{1}{d}\sum_{i=1}^{d}x_i^2+\epsilon}.
+</d-math>
+
+<p>The normalized output is</p>
+
+<d-math block="">
+\mathrm{RMSNorm}(x)_i =
+\gamma_i\frac{x_i}{\mathrm{RMS}(x)}.
+</d-math>
+
+<p>Here, <d-math>\gamma_i</d-math> is a learnable scaling parameter and <d-math>\epsilon</d-math> prevents division by zero.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>LayerNorm</th>
+      <th>RMSNorm</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Mean subtraction</td>
+      <td>Yes</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Normalization factor</td>
+      <td>Standard deviation</td>
+      <td>Root mean square</td>
+    </tr>
+    <tr>
+      <td>Learnable parameters (standard form)</td>
+      <td>Scale and bias</td>
+      <td>Scale only</td>
+    </tr>
+    <tr>
+      <td>Computational cost</td>
+      <td>Higher</td>
+      <td>Lower</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>A simple PyTorch implementation is:</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="kn">import</span> <span class="nn">torch</span>
+<span class="kn">import</span> <span class="nn">torch.nn</span> <span class="k">as</span> <span class="n">nn</span>
+
+<span class="k">class</span> <span class="nc">RMSNorm</span><span class="p">(</span><span class="n">nn</span><span class="p">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span> <span class="nf">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">eps</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">().</span><span class="n">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="p">.</span><span class="n">weight</span> <span class="o">=</span> <span class="n">nn</span><span class="p">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="p">.</span><span class="n">ones</span><span class="p">(</span><span class="n">dim</span><span class="p">))</span>
+        <span class="bp">self</span><span class="p">.</span><span class="n">eps</span> <span class="o">=</span> <span class="n">eps</span>
+
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">rms</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">sqrt</span><span class="p">(</span>
+            <span class="n">x</span><span class="p">.</span><span class="nb">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">).</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="bp">True</span><span class="p">)</span>
+            <span class="o">+</span> <span class="bp">self</span><span class="p">.</span><span class="n">eps</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="p">.</span><span class="n">weight</span> <span class="o">*</span> <span class="n">x</span> <span class="o">/</span> <span class="n">rms</span>
+</code></pre></div></div>
+
+<p>For example, consider an input vector [1, 2, 3]. Its RMS is approximately 2.16. With unit scaling parameters, the normalized output is approximately [0.46, 0.93, 1.39]. Unlike LayerNorm, this output is not centered around zero.</p>
+
+<p>The main advantage of RMSNorm is that it simplifies normalization while retaining control over the scale of hidden representations. This is particularly useful when normalization is repeated across many decoder blocks.</p>
+
+<p>Reference: <a href="https://arxiv.org/abs/1910.07467">Root Mean Square Layer Normalization (Zhang and Sennrich, 2019)</a>.</p>
+
+<h3 id="82-swiglu-gated-feed-forward-networks">8.2 SwiGLU: Gated Feed-Forward Networks</h3>
+
+<p>Earlier GPT architectures use a conventional feed-forward network with a GELU activation. Many modern language models instead use SwiGLU, a gated activation mechanism that allows the network to control how information passes through the feed-forward layer.</p>
+
+<p>A conventional GELU-based MLP can be written as</p>
+
+<d-math block="">
+\mathrm{MLP}(x)=\mathrm{GELU}(xW_1)W_2.
+</d-math>
+
+<p>SwiGLU uses two parallel input projections:</p>
+
+<d-math block="">
+\mathrm{SwiGLU}(x)=
+\left(\mathrm{SiLU}(xW_g)\odot(xW_u)\right)W_d,
+</d-math>
+
+<p>where <d-math>\odot</d-math> denotes element-wise multiplication.</p>
+
+<p>The SiLU activation is defined as</p>
+
+<d-math block="">
+\mathrm{SiLU}(z)=z\sigma(z)
+=\frac{z}{1+e^{-z}}.
+</d-math>
+
+<p>The three weight matrices have different roles:</p>
+
+<ul>
+  <li>The gate projection determines how strongly each hidden feature contributes.</li>
+  <li>The up projection transforms the input into a higher-dimensional representation.</li>
+  <li>The down projection maps the gated representation back to the model dimension.</li>
+</ul>
+
+<p>Unlike a conventional MLP, SwiGLU combines two learned transformations through element-wise multiplication. This introduces an additional mechanism for modeling interactions between features.</p>
+
+<p>A simplified PyTorch implementation is:</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="kn">import</span> <span class="nn">torch.nn</span> <span class="k">as</span> <span class="n">nn</span>
+<span class="kn">import</span> <span class="nn">torch.nn.functional</span> <span class="k">as</span> <span class="n">F</span>
+
+<span class="k">class</span> <span class="nc">SwiGLU</span><span class="p">(</span><span class="n">nn</span><span class="p">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span> <span class="nf">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">().</span><span class="n">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="p">.</span><span class="n">gate</span> <span class="o">=</span> <span class="n">nn</span><span class="p">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="bp">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="p">.</span><span class="n">up</span> <span class="o">=</span> <span class="n">nn</span><span class="p">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">hidden_dim</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="bp">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="p">.</span><span class="n">down</span> <span class="o">=</span> <span class="n">nn</span><span class="p">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">hidden_dim</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="bp">False</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">gated</span> <span class="o">=</span> <span class="n">F</span><span class="p">.</span><span class="n">silu</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">gate</span><span class="p">(</span><span class="n">x</span><span class="p">))</span> <span class="o">*</span> <span class="bp">self</span><span class="p">.</span><span class="n">up</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="p">.</span><span class="n">down</span><span class="p">(</span><span class="n">gated</span><span class="p">)</span>
+</code></pre></div></div>
+
+<p><strong>Parameter efficiency.</strong> A conventional MLP with an intermediate dimension of 4d requires approximately 8d squared parameters. SwiGLU uses three projection matrices rather than two. Therefore, choosing an intermediate dimension of approximately 8d/3 gives a similar parameter budget.</p>
+
+<p>SwiGLU can improve model quality without necessarily increasing the overall number of feed-forward parameters. This explains why gated MLPs have become common in modern decoder architectures.</p>
+
+<p>Reference: <a href="https://arxiv.org/abs/2002.05202">GLU Variants Improve Transformer (Shazeer, 2020)</a>.</p>
+
+<h3 id="83-rotary-positional-embeddings-rope">8.3 Rotary Positional Embeddings (RoPE)</h3>
+
+<p>GPT-1 through GPT-3 use learned absolute positional embeddings. These embeddings associate each token position with a learned vector. However, a fixed embedding table limits the positions that can be represented directly.</p>
+
+<p>Rotary Positional Embeddings (RoPE) provide an alternative by incorporating position information directly into the query and key vectors used by attention.</p>
+
+<p>For a two-dimensional vector at position <d-math>m</d-math>, define the rotation matrix</p>
+
+<d-math block="">
+R_m=
+\begin{pmatrix}
+\cos(m\theta) &amp; -\sin(m\theta)\\
+\sin(m\theta) &amp; \cos(m\theta)
+\end{pmatrix}.
+</d-math>
+
+<p>The query at position m and the key at position n are transformed as</p>
+
+<d-math block="">
+q_m'=R_mq_m,\qquad k_n'=R_nk_n.
+</d-math>
+
+<p>Their attention similarity becomes</p>
+
+<d-math block="">
+(q_m')^\top k_n'
+=q_m^\top R_m^\top R_n k_n
+=q_m^\top R_{n-m}k_n.
+</d-math>
+
+<p>The important observation is that the positional component of the attention score depends on the relative distance between the two tokens, rather than their absolute positions alone.</p>
+
+<p>In practice, RoPE divides the query and key vectors into pairs of dimensions and applies rotations with different frequencies to different pairs.</p>
+
+<p>For example, the relative distance between tokens at positions 2 and 5 is the same as that between positions 10 and 13. RoPE represents this shared positional relationship through the same relative rotation.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>Learned Absolute Embeddings</th>
+      <th>RoPE</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Position representation</td>
+      <td>Learned vector for each position</td>
+      <td>Rotation of query and key vectors</td>
+    </tr>
+    <tr>
+      <td>Relative distance</td>
+      <td>Learned indirectly</td>
+      <td>Encoded in attention similarity</td>
+    </tr>
+    <tr>
+      <td>Position embedding table</td>
+      <td>Required</td>
+      <td>Not required</td>
+    </tr>
+    <tr>
+      <td>Longer contexts</td>
+      <td>Limited by the learned table</td>
+      <td>Can be extended using scaling techniques</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>RoPE does not automatically guarantee accurate predictions at arbitrary sequence lengths. Models may still require additional training or frequency-scaling techniques to perform well beyond their original training context.</p>
+
+<p>Together with KV cache optimization, RoPE and its extensions help modern language models support substantially longer contexts than earlier GPT architectures.</p>
+
+<p>Reference: <a href="https://arxiv.org/abs/2104.09864">RoFormer: Enhanced Transformer with Rotary Position Embedding (Su et al., 2021)</a>.</p>
+
 <h2 id="9-two-parts-in-more-detail-finished-on-november-12">9. Two parts in more detail (finished on November 12)</h2>
 
 <h3 id="91-grouped-query-attention-shrinking-the-kv-cache">9.1 Grouped-query attention: shrinking the KV cache</h3>
@@ -812,7 +1339,21 @@ P(Y \mid X) = \sum_m g_m(X)\, P_m(Y \mid X), \qquad \sum_m g_m(X) = 1,\; g_m(X) 
   <li><strong>boosting</strong>: <d-math>g_m(X) = \alpha_m</d-math>, a constant per-expert weight.</li>
 </ul>
 
-<p>Ensemble analysis suggests that diverse experts help. Their errors are wrong in individualized ways and partly cancel out through consensus, so slight “overfitting” of individual experts can help the ensemble. <d-cite key="sollich1995learning"></d-cite></p>
+<p><strong>Some analysis (bonus).</strong> Look at the mean function of the mixture:</p>
+
+<d-math block="">
+f(x) := E[Y \mid X = x] = \sum_m g_m(x)\, E_m[Y \mid X = x] = \sum_m g_m(x)\, f_m(x).
+</d-math>
+
+<p>Compare two errors: the <strong>ensemble error</strong> of the combined prediction, and the <strong>average expert error</strong> of the individual experts,</p>
+
+<d-math block="">
+\epsilon(x) := \big(Y - f(x)\big)^2,
+\qquad
+\bar\epsilon(x) := \frac{1}{M}\sum_m \big(Y - f_m(x)\big)^2 .
+</d-math>
+
+<p>Are these minimized by the same ensemble? Not in general. The gap between them is the <strong>disagreement between experts</strong>, so the ensemble error is the average expert error minus the disagreement.<d-footnote>For uniform weights <d-math>g_m = 1/M</d-math>, this is the identity <d-math>\epsilon(x) = \bar\epsilon(x) - \frac{1}{M}\sum_m \big(f_m(x) - f(x)\big)^2</d-math>: the squared error of the average equals the average squared error minus the spread of the experts around their average.</d-footnote> The lecture showed this for linear experts trained on partly different data. <d-cite key="sollich1995learning"></d-cite> As the experts become more diverse (a larger share of unique training data per expert), the average expert error rises steadily. The ensemble error first falls, reaching its minimum at around 25% unique data, because the disagreement grows faster than the individual errors. With too much diversity, the ensemble error rises again. The intuition: expert errors are wrong in individualized ways and partly cancel out through consensus, so slight “overfitting” of individual experts can help the ensemble.</p>
 
 <p>In today’s LLMs, the MLP in each block is replaced by many expert MLPs with a learned router. The gate is the same as in 1991 but <strong>sparse</strong>: only the top-<d-math>k</d-math> experts run for each token.</p>
 
@@ -896,7 +1437,7 @@ P(Y \mid X) = \sum_m g_m(X)\, P_m(Y \mid X), \qquad \sum_m g_m(X) = 1,\; g_m(X) 
     <tr>
       <td>Inference</td>
       <td>depends on task</td>
-      <td>one token at a time (greedy, temperature, top-k/top-p) with a KV cache</td>
+      <td>autoregressive decoding with a KV cache; speculative decoding can verify multiple proposed tokens per target-model call</td>
     </tr>
   </tbody>
 </table>

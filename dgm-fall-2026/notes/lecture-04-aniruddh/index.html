@@ -1,0 +1,856 @@
+<!doctype html>
+<html>
+  <head>
+    <head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="content-language" content="en" />
+  <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+  <title>
+    STAT 453 | Lecture 04: Single-layer networks
+  </title>
+  <meta name="description" content="STAT 453 - University of Wisconsin-Madison - Fall 2026
+" />
+
+  <link
+    rel="shortcut icon"
+    href="/dgm-fall-2026/assets/img/favicon.ico"
+  />
+
+  <link rel="stylesheet" href="/dgm-fall-2026/assets/css/main.css" />
+  <link
+    rel="canonical"
+    href="/dgm-fall-2026/notes/lecture-04-aniruddh/"
+  />
+
+  
+  <!-- Load Latex JS -->
+  <script src="https://cdn.jsdelivr.net/npm/latex.js@0.11.1/dist/latex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/latex.js@0.11.1/dist/latex.component.js"></script>
+  
+</head>
+
+    <script src="/dgm-fall-2026/assets/js/distillpub/template.v2.js"></script>
+    <script src="/dgm-fall-2026/assets/js/distillpub/transforms.v2.js"></script>
+  </head>
+
+  <d-front-matter>
+    <script type="text/json">
+      {
+            "title": "Lecture 04: Single-layer networks",
+            "description": "From inputs and weights to the perceptron, decision boundaries, the Perceptron Learning Algorithm and its convergence proof, and multi-neuron networks.",
+            "published": "September 15, 2026",
+            "lecturers": [
+              
+              {
+                "lecturer": "Ben Lengerich",
+                "lecturerURL": "https://adaptinfer.org"
+              }
+              
+            ],
+            "authors": [
+              
+              {
+                "author": "Aniruddh Eramangalath"
+              }
+              
+            ],
+            "editors": [
+              
+            ],
+            "katex": {
+              "delimiters": [
+                {
+                  "left": "$",
+                  "right": "$",
+                  "display": false
+                },
+                {
+                  "left": "$$",
+                  "right": "$$",
+                  "display": true
+                }
+              ]
+            }
+          }
+    </script>
+  </d-front-matter>
+
+  <body>
+    <header class="site-header">
+  <div class="wrapper">
+    <span class="site-title">
+      <a class="page-link" href="https://adaptinfer.org/dgm-fall-2026/"
+        >STAT 453</a
+      >
+    </span>
+
+    <nav class="site-nav">
+      <input type="checkbox" id="nav-trigger" class="nav-trigger" />
+      <label for="nav-trigger">
+        <span class="menu-icon">
+          <svg viewBox="0 0 18 15" width="18px" height="15px">
+            <path
+              fill="#424242"
+              d="M18,1.484c0,0.82-0.665,1.484-1.484,1.484H1.484C0.665,2.969,0,2.304,0,1.484l0,0C0,0.665,0.665,0,1.484,0 h15.031C17.335,0,18,0.665,18,1.484L18,1.484z"
+            />
+            <path
+              fill="#424242"
+              d="M18,7.516C18,8.335,17.335,9,16.516,9H1.484C0.665,9,0,8.335,0,7.516l0,0c0-0.82,0.665-1.484,1.484-1.484 h15.031C17.335,6.031,18,6.696,18,7.516L18,7.516z"
+            />
+            <path
+              fill="#424242"
+              d="M18,13.516C18,14.335,17.335,15,16.516,15H1.484C0.665,15,0,14.335,0,13.516l0,0 c0-0.82,0.665-1.484,1.484-1.484h15.031C17.335,12.031,18,12.696,18,13.516L18,13.516z"
+            />
+          </svg>
+        </span>
+      </label>
+
+      <div class="trigger">
+        <a class="page-link" href="/dgm-fall-2026/logistics/"
+          >logistics</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/lectures/"
+          >lectures</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/notes/">notes</a>
+        <a class="page-link" href="/dgm-fall-2026/calendar/"
+          >calendar</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/homework/"
+          >homework</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/project/">project</a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+
+    <div class="page-content">
+      <d-title>
+        <h1>Lecture 04: Single-layer networks</h1>
+        <p>From inputs and weights to the perceptron, decision boundaries, the Perceptron Learning Algorithm and its convergence proof, and multi-neuron networks.</p>
+      </d-title>
+
+      <d-byline></d-byline>
+
+      <d-article> <p><strong>Scope.</strong> These notes are an expanded treatment of Lecture 4, “Single-layer networks” (September 15, 2026) <d-cite key="lengerich2026"></d-cite>. They cover the same material as the original scribe notes — terminology and notation, perceptrons, threshold functions, the Perceptron Learning Algorithm, the notational conventions for neural networks, and <code class="language-plaintext highlighter-rouge">nn.Linear</code> in PyTorch — with the derivations filled in step by step, a fully worked numerical run of the PLA, a proof of the perceptron convergence theorem, and additional figures.</p>
+
+<h2 id="1-terminology-and-notation">1. Terminology and notation</h2>
+
+<p>A single-layer network is the smallest useful neural network: a set of inputs, one weight per input, a bias, and an activation function. Everything in this lecture is an elaboration of one computation.</p>
+
+<h3 id="11-net-input-activation-prediction">1.1 Net input, activation, prediction</h3>
+
+<p>Given an input vector $\mathbf{x} = (x_1, \ldots, x_m)$ and weights $\mathbf{w} = (w_1, \ldots, w_m)$ with bias $b$, the neuron first computes the <strong>net input</strong> (also called the pre-activation or weighted input):</p>
+
+<d-math block="">
+z = \sum_{i=1}^{m} w_i x_i + b = \mathbf{w}^\top \mathbf{x} + b.
+</d-math>
+
+<p>The net input is passed through an <strong>activation function</strong> $a(\cdot)$ to produce the activation:</p>
+
+<d-math block="">
+a = a(z),
+</d-math>
+
+<p>and the activation is read as the prediction, possibly after a final decision rule:</p>
+
+<d-math block="">
+\hat{y} = f(a).
+</d-math>
+
+<p>For a perceptron, $a(\cdot)$ is a threshold (step) function and $f$ is the identity: the activation already is the label. For logistic regression, $a(\cdot)$ is the sigmoid and $\hat{y}$ is a probability. For linear regression, $a(\cdot)$ is the identity function itself. The three models share the same first step — an affine function of the input — and differ only in what happens after it. That is the sense in which the perceptron is the ancestor of the others.</p>
+
+<h3 id="12-the-bias-is-just-another-weight">1.2 The bias is just another weight</h3>
+
+<p>The bias is folded into the weight vector by appending a constant input $x_0 = 1$ with weight $w_0 = b$:</p>
+
+<d-math block="">
+z = \sum_{i=0}^{m} w_i x_i, \qquad x_0 \equiv 1.
+</d-math>
+
+<p>This is more than a notational trick. It means every statement about $\mathbf{w}$ — the geometry of Section 4, the update rule of Section 5 — automatically covers the bias as well. When the PLA “adds a misclassified point to the weights,” it also adjusts the bias by exactly $\pm 1$, which is what shifts the decision boundary rather than only rotating it.</p>
+
+<h3 id="13-a-numerical-micro-example">1.3 A numerical micro-example</h3>
+
+<p>Take $\mathbf{x} = (1, 2, -1)$, $\mathbf{w} = (0.5, -1, 2)$, and $b = 0.25$. Then</p>
+
+<d-math block="">
+z = (0.5)(1) + (-1)(2) + (2)(-1) + 0.25 = 0.5 - 2 - 2 + 0.25 = -3.25.
+</d-math>
+
+<p>The same $z$ gives three different models depending on the activation:</p>
+
+<ul>
+  <li><strong>Step function:</strong> $\hat{y} = 0$, since $z &lt; 0$. A hard label, with no indication of confidence.</li>
+  <li><strong>Sigmoid:</strong> $\sigma(-3.25) = 1/(1 + e^{3.25}) \approx 0.037$. Read as a probability, the model says $P(y = 1 \mid \mathbf{x}) \approx 3.7\%$: a label of 0, but now with a strength attached.</li>
+  <li><strong>Identity:</strong> $\hat{y} = -3.25$, a regression output on the real line.</li>
+</ul>
+
+<p>Keep this example in mind: much of this lecture, and of the PLA-versus-likelihood discussion in Section 6, is about what is gained and lost by choosing the first row over the second.</p>
+
+<h2 id="2-the-perceptron">2. The perceptron</h2>
+
+<p>The perceptron <d-cite key="rosenblatt1958"></d-cite> is a single neuron with a threshold activation, together with a learning rule (Section 5) for setting its weights from data. Its anatomy is exactly Section 1: continuous weights combine the inputs into a net input, and the threshold turns the net input into a binary decision.</p>
+
+<p>Two features of the definition deserve emphasis:</p>
+
+<ul>
+  <li><strong>Continuous weighting.</strong> The weights are real numbers, learned from data, not Boolean gates. This is what separates Rosenblatt’s perceptron from the fixed logic neurons of McCulloch and Pitts <d-cite key="mcculloch1943"></d-cite>, which computed with hand-set thresholds and had no learning rule.</li>
+  <li><strong>A hard threshold.</strong> The output is a class, not a score. The model commits: a point is on one side of the boundary or the other, and there is no notion of “barely.” Section 3.2 is about what that commitment costs.</li>
+</ul>
+
+<p>Because there is exactly one layer of learned weights between input and output, the perceptron is a <strong>single-layer</strong> network. Section 8 shows what changes when several neurons are placed side by side in one layer, and later lectures stack layers on top of each other.</p>
+
+<h2 id="3-activation-functions">3. Activation functions</h2>
+
+<h3 id="31-the-step-function">3.1 The step function</h3>
+
+<p>The classic perceptron uses the step (threshold) function:</p>
+
+<d-math block="">
+a(z) = \begin{cases} 1 &amp; z \geq 0, \\ 0 &amp; z &lt; 0. \end{cases}
+</d-math>
+
+<p>The decision is entirely determined by the <em>sign</em> of the net input. This is what makes the perceptron a <strong>linear classifier</strong>: the set of points where the output flips, ${ \mathbf{x} : \mathbf{w}^\top \mathbf{x} + b = 0 }$, is a hyperplane (Section 4).</p>
+
+<h3 id="32-the-sigmoid-and-what-it-buys">3.2 The sigmoid, and what it buys</h3>
+
+<p>The sigmoid function is</p>
+
+<d-math block="">
+\sigma(z) = \frac{1}{1 + e^{-z}}.
+</d-math>
+
+<p>It squashes the real line smoothly onto $(0, 1)$, which is what licenses reading its output as a probability. Its derivative has the unusually convenient form</p>
+
+<d-math block="">
+\sigma'(z) = \frac{e^{-z}}{(1 + e^{-z})^2} = \sigma(z)\bigl(1 - \sigma(z)\bigr),
+</d-math>
+
+<table>
+  <tbody>
+    <tr>
+      <td>which is largest ($1/4$) at $z = 0$ and decays toward 0 as $</td>
+      <td>z</td>
+      <td>$ grows: the model is most sensitive exactly at its decision boundary and saturates far from it.</td>
+    </tr>
+  </tbody>
+</table>
+
+<figure id="step-vs-sigmoid" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-04/step-vs-sigmoid.png" alt="The step function and the sigmoid plotted against the net input: the step jumps from 0 to 1 at zero, while the sigmoid rises smoothly through 0.5 at zero." />
+  <figcaption>
+    <strong>Figure 1. Step vs. sigmoid.</strong>
+    Both functions threshold the net input at 0, but the step jumps discontinuously while the sigmoid interpolates smoothly, with slope $\sigma(z)(1-\sigma(z))$. The smoothness is what makes gradient-based training and likelihoods possible. Original figure drawn for these notes.
+  </figcaption>
+</figure>
+
+<p>The contrast that matters for learning:</p>
+
+<ul>
+  <li>The step function has derivative 0 almost everywhere and no derivative at 0. There is no gradient to follow, so the perceptron cannot be trained by gradient descent; it needs a rule like the PLA that reacts to mistakes instead.</li>
+  <li>The sigmoid has a usable derivative everywhere, so errors can be attributed to weights in proportion to their influence. This is the property that backpropagation <d-cite key="rumelhart1986"></d-cite> exploits, and it is why the sigmoid version of this same neuron (logistic regression) is trained by gradient ascent on a likelihood (Section 6).</li>
+</ul>
+
+<h3 id="33-the-identity-function">3.3 The identity function</h3>
+
+<p>With $a(z) = z$ the neuron is ordinary linear regression: same affine net input, no squashing, output on the real line. The trio — identity, sigmoid, step — is a useful mental filing system: a single neuron is a generalized linear model, and the activation chooses which one.</p>
+
+<h2 id="4-decision-boundaries-and-geometry">4. Decision boundaries and geometry</h2>
+
+<h3 id="41-the-boundary-is-a-hyperplane-and-w-is-perpendicular-to-it">4.1 The boundary is a hyperplane, and w is perpendicular to it</h3>
+
+<p>The decision boundary of a perceptron is the set ${ \mathbf{x} : \mathbf{w}^\top \mathbf{x} + b = 0 }$: a line in 2-D, a plane in 3-D, a hyperplane in general. The weight vector is perpendicular to this boundary. To see why, take any two points $\mathbf{x}_1, \mathbf{x}_2$ on the boundary. Both satisfy the boundary equation, so subtracting gives</p>
+
+<d-math block="">
+\mathbf{w}^\top \mathbf{x}_1 + b - \bigl(\mathbf{w}^\top \mathbf{x}_2 + b\bigr) = \mathbf{w}^\top (\mathbf{x}_1 - \mathbf{x}_2) = 0.
+</d-math>
+
+<p>The difference $\mathbf{x}_1 - \mathbf{x}_2$ is a vector <em>along</em> the boundary, and its dot product with $\mathbf{w}$ is 0, so $\mathbf{w}$ is perpendicular to every direction along the boundary — that is, $\mathbf{w}$ is the boundary’s normal vector. Two consequences:</p>
+
+<ul>
+  <li>
+    <table>
+      <tbody>
+        <tr>
+          <td><strong>$\mathbf{w}$ points toward class 1.</strong> Moving from the boundary in the direction of $\mathbf{w}$ increases $\mathbf{w}^\top \mathbf{x} + b$, taking points into the region classified as 1. The sign of the net input is the side of the boundary; the magnitude $</td>
+          <td>\mathbf{w}^\top \mathbf{x} + b</td>
+          <td>/ \lVert \mathbf{w} \rVert$ is the perpendicular distance from the point to the boundary.</td>
+        </tr>
+      </tbody>
+    </table>
+  </li>
+  <li><strong>Rotating $\mathbf{w}$ rotates the boundary; scaling $\mathbf{w}$ does not move it.</strong> Multiplying $(\mathbf{w}, b)$ by any positive constant gives the same classifier, so a perceptron is really a direction plus an offset, not a specific vector. (With labels $y \in {-1, +1}$, the quantity $y \, (\mathbf{w}^\top \mathbf{x} + b) / \lVert \mathbf{w} \rVert$ is the <strong>signed distance</strong> of a correctly classified point from the boundary; its minimum over the training set is the <strong>margin</strong> of $\mathbf{w}$, which will be the key quantity in the convergence proof.)</li>
+</ul>
+
+<h3 id="42-what-a-single-boundary-cannot-do">4.2 What a single boundary cannot do</h3>
+
+<p>A single hyperplane can only carve the input space into two half-spaces. Any labeling that is not <strong>linearly separable</strong> — no hyperplane puts all the 1s on one side and all the 0s on the other — is unreachable, no matter the weights. Section 5.5 works the canonical example, XOR. This representational limit, not the learning rule, is the deepest of the classic perceptron’s limitations <d-cite key="minsky1969"></d-cite>:</p>
+
+<ul>
+  <li>It is a <strong>linear</strong> classifier, so it cannot have non-linear decision boundaries.</li>
+  <li>It is a <strong>binary</strong> classifier with a single boundary, so it cannot solve XOR.</li>
+  <li>The PLA does not converge if the classes are not linearly separable (but is guaranteed to converge otherwise — Section 5.4).</li>
+  <li>Among the many weight vectors that achieve zero training error, the PLA returns whichever it stumbles on first; most are not the one that generalizes best, because nothing in the algorithm prefers a large margin.</li>
+</ul>
+
+<h2 id="5-the-perceptron-learning-algorithm">5. The Perceptron Learning Algorithm</h2>
+
+<h3 id="51-the-rule">5.1 The rule</h3>
+
+<p>The <strong>Perceptron Learning Algorithm (PLA)</strong> is mistake-driven: cycle through the training data, and whenever the current perceptron misclassifies an example, nudge the weights by that example. With the dataset</p>
+
+<d-math block="">
+D = (\langle \mathbf{x}^{[1]}, y^{[1]}\rangle, \langle \mathbf{x}^{[2]}, y^{[2]}\rangle, \ldots, \langle \mathbf{x}^{[n]}, y^{[n]}\rangle) \in (\mathbb{R}^m \times \{0,1\})^n,
+</d-math>
+
+<p>(with the bias folded in as in Section 1.2, so each $\mathbf{x}^{[i]}$ has a leading 1), the algorithm is:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>initialize w &lt;- 0
+repeat until a full pass makes no mistakes:
+    for each example (x, y) in D:
+        y_hat &lt;- 1 if w . x &gt;= 0 else 0     # here sigma is the STEP function
+        err   &lt;- y - y_hat                  # one of -1, 0, +1
+        w     &lt;- w + err * x                # no change when correct
+</code></pre></div></div>
+
+<p>Note that $\sigma$ in this lecture does double duty: in the PLA pseudocode it denotes the <strong>step function</strong>, not the sigmoid of Section 3.2. Since $y$ and $\hat{y}$ are both in ${0, 1}$, the error can only be $-1$, $0$, or $1$, and the update is always “add the point,” “subtract the point,” or “do nothing.”</p>
+
+<h3 id="52-a-complete-worked-example">5.2 A complete worked example</h3>
+
+<p>Eight points in the plane, with labels, in the order the PLA visits them:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Point</th>
+      <th>$(2,2)$</th>
+      <th>$(3,1)$</th>
+      <th>$(1,3)$</th>
+      <th>$(0,1)$</th>
+      <th>$(-1,2)$</th>
+      <th>$(1,0)$</th>
+      <th>$(-2,-1)$</th>
+      <th>$(2,-1)$</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Label $y$</td>
+      <td>1</td>
+      <td>1</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Start from $\mathbf{w} = (0, 0, 0)$ (bias first). Because $z = 0$ satisfies $z \geq 0$, the initial perceptron predicts 1 for everything, so the first pass only makes mistakes on class-0 points. The full run:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Epoch</th>
+      <th>Point</th>
+      <th>$y$</th>
+      <th>$z = \mathbf{w}^\top \mathbf{x}$</th>
+      <th>$\hat{y}$</th>
+      <th>err</th>
+      <th>New $\mathbf{w}$</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>1</td>
+      <td>$(0,1)$</td>
+      <td>0</td>
+      <td>$0$</td>
+      <td>1</td>
+      <td>$-1$</td>
+      <td>$(-1, 0, -1)$</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>1</td>
+      <td>$(-2,-1)$</td>
+      <td>0</td>
+      <td>$0$</td>
+      <td>1</td>
+      <td>$-1$</td>
+      <td>$(-2, 2, 0)$</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>1</td>
+      <td>$(2,-1)$</td>
+      <td>0</td>
+      <td>$2$</td>
+      <td>1</td>
+      <td>$-1$</td>
+      <td>$(-3, 0, 1)$</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>2</td>
+      <td>$(2,2)$</td>
+      <td>1</td>
+      <td>$-1$</td>
+      <td>0</td>
+      <td>$+1$</td>
+      <td>$(-2, 2, 3)$</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>2</td>
+      <td>$(0,1)$</td>
+      <td>0</td>
+      <td>$1$</td>
+      <td>1</td>
+      <td>$-1$</td>
+      <td>$(-3, 2, 2)$</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Epoch 3 makes no mistakes, so the algorithm stops with $\mathbf{w} = (-3, 2, 2)$: the boundary is the line $2x_1 + 2x_2 - 3 = 0$. Only 5 of the 24 point-visits caused an update; every other visit found the point already correct. Note update 5: the point $(0,1)$ was fixed in epoch 1 (update 1) and then <em>broken again</em> by update 4, which rotated the boundary to fix $(2,2)$. The PLA has no memory of past mistakes — fixing one point can unfix another — which is why the convergence guarantee of Section 5.4 is a theorem and not an observation.</p>
+
+<figure id="pla-panels" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-04/pla-panels.png" alt="Three snapshots of the perceptron learning algorithm on the worked example: after epoch 1 the boundary is the horizontal line x2 = 3 with the point (2,2) misclassified; midway through epoch 2 the boundary has rotated and the point (0,1) is misclassified; in the final panel the boundary separates all eight points and the weight vector is drawn perpendicular to it." />
+  <figcaption>
+    <strong>Figure 2. The worked example, drawn.</strong>
+    Left: after epoch 1, $\mathbf{w} = (-3, 0, 1)$, the boundary is $x_2 = 3$ and $(2,2)$ (circled) is on the wrong side. Middle: update 4 fixes $(2,2)$ but breaks $(0,1)$ (circled). Right: the converged boundary $-3 + 2x_1 + 2x_2 = 0$ separates all eight points, with $\mathbf{w}$ perpendicular to it. Original figure computed for these notes from the trace in the table above.
+  </figcaption>
+</figure>
+
+<h3 id="53-geometric-intuition-for-the-update">5.3 Geometric intuition for the update</h3>
+
+<p>The update $\mathbf{w} \leftarrow \mathbf{w} + \mathrm{err} \times \mathbf{x}^{[i]}$ has a direct geometric reading. If the perceptron outputs 0 for a point whose target is 1, the error is $+1$ and the input vector is <strong>added</strong> to the weights, rotating $\mathbf{w}$ toward the point. If it outputs 1 for a point whose target is 0, the error is $-1$ and the input vector is <strong>subtracted</strong>, rotating $\mathbf{w}$ away from it. Correctly classified points give an error of 0 and leave the weights unchanged. Because the boundary is always perpendicular to $\mathbf{w}$ (Section 4.1), every rotation of $\mathbf{w}$ is a rotation of the boundary, and the bias component of the update shifts it. Each update moves the boundary in the direction that fixes the current point — and, as update 5 in the worked example shows, possibly at the expense of a point fixed earlier.</p>
+
+<h3 id="54-convergence-the-perceptron-mistake-bound">5.4 Convergence: the perceptron mistake bound</h3>
+
+<p><strong>Theorem (Novikoff <d-cite key="novikoff1962"></d-cite>).</strong> Suppose the training data are linearly separable with margin $\gamma &gt; 0$: there is a unit vector $\mathbf{u}$ such that $y^{[i]} \, (\mathbf{u}^\top \mathbf{x}^{[i]}) \geq \gamma$ for every example (labels in ${-1, +1}$, bias folded in). Suppose also that every point satisfies $\lVert \mathbf{x}^{[i]} \rVert \leq R$. Then the PLA makes at most</p>
+
+<d-math block="">
+M \;\leq\; \left(\frac{R}{\gamma}\right)^2
+</d-math>
+
+<p>mistakes, ever — in particular, it terminates with a separating hyperplane.</p>
+
+<p><strong>Proof sketch.</strong> Track the weight vector $\mathbf{w}<em>k$ after $k$ mistakes, starting from $\mathbf{w}_0 = \mathbf{0}$. Each mistake updates $\mathbf{w}</em>{k+1} = \mathbf{w}_k + y \, \mathbf{x}$ for the misclassified point (in ${-1,+1}$ labels, this is exactly the add/subtract rule of Section 5.1).</p>
+
+<p><em>Alignment grows.</em> Project onto the good separator $\mathbf{u}$:</p>
+
+<d-math block="">
+\mathbf{u}^\top \mathbf{w}_{k+1} = \mathbf{u}^\top \mathbf{w}_k + y \, (\mathbf{u}^\top \mathbf{x}) \geq \mathbf{u}^\top \mathbf{w}_k + \gamma,
+</d-math>
+
+<p>because $y \, (\mathbf{u}^\top \mathbf{x}) \geq \gamma$ by the margin assumption. After $M$ mistakes, $\mathbf{u}^\top \mathbf{w}_M \geq M\gamma$: every mistake rotates $\mathbf{w}$ at least $\gamma$ toward a known-good direction.</p>
+
+<p><em>Length grows slowly.</em> On a mistake, $y \, (\mathbf{w}_k^\top \mathbf{x}) \leq 0$ (the point is on the wrong side, or on the boundary), so</p>
+
+<d-math block="">
+\lVert \mathbf{w}_{k+1} \rVert^2 = \lVert \mathbf{w}_k \rVert^2 + 2y \, (\mathbf{w}_k^\top \mathbf{x}) + \lVert \mathbf{x} \rVert^2 \leq \lVert \mathbf{w}_k \rVert^2 + R^2,
+</d-math>
+
+<p>giving $\lVert \mathbf{w}_M \rVert^2 \leq M R^2$ after $M$ mistakes.</p>
+
+<p><em>Combine.</em> By Cauchy–Schwarz, $M\gamma \leq \mathbf{u}^\top \mathbf{w}_M \leq \lVert \mathbf{w}_M \rVert \leq R\sqrt{M}$, so $M \leq (R/\gamma)^2$. $\square$</p>
+
+<p>Three remarks on what the bound does and does not say:</p>
+
+<ul>
+  <li><strong>It does not depend on the number of training points.</strong> Only the geometry matters: how large the points are ($R$) and how much room the best separator has ($\gamma$). Data that are “barely” separable (small $\gamma$) can take quadratically longer.</li>
+  <li><strong>It is a worst case, and usually a loose one.</strong> For the worked example of Section 5.2, $R = \sqrt{11} \approx 3.32$ and the separator the PLA found has margin $\gamma = 1/\sqrt{17} \approx 0.24$, giving a bound of about 187 mistakes; the PLA made 5. In a larger simulation (200 points sampled with a guaranteed margin around a known separator; the separator the PLA found had $\gamma \approx 0.19$ and $R \approx 8.1$), the bound is about 1,735 mistakes and the PLA stopped after 15 (Figure 3).</li>
+  <li><strong>The proof explains the failure mode too.</strong> If no separator exists, the alignment step has no $\mathbf{u}$ to project onto, the argument collapses, and indeed the PLA can cycle forever.</li>
+</ul>
+
+<figure id="mistake-bound" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-04/mistake-bound.png" alt="Cumulative perceptron mistakes against examples presented, on a log scale: the curve rises to 15 mistakes within the first pass and then stays flat, far below the dashed Novikoff bound of about 1735 mistakes." />
+  <figcaption>
+    <strong>Figure 3. The mistake bound in practice.</strong>
+    Cumulative mistakes of the PLA on 200 separable points ($R \approx 8.1$, margin of the separator found $\gamma \approx 0.19$). The run converges after 15 mistakes in the first pass; the Novikoff bound $(R/\gamma)^2 \approx 1735$ guarantees termination but overestimates the typical count by two orders of magnitude. Original figure computed for these notes.
+  </figcaption>
+</figure>
+
+<h3 id="55-when-the-pla-fails-xor">5.5 When the PLA fails: XOR</h3>
+
+<p>The XOR labeling of the four corners of the unit square — $(0,0) \mapsto 0$, $(1,1) \mapsto 0$, $(1,0) \mapsto 1$, $(0,1) \mapsto 1$ — is not linearly separable, and the proof is four lines. A separator $\mathbf{w} = (w_1, w_2)$ with bias $b$ would have to satisfy (taking “classified 1” to mean net input $&gt; 0$):</p>
+
+<d-math block="">
+b \leq 0, \qquad w_1 + w_2 + b \leq 0, \qquad w_1 + b &gt; 0, \qquad w_2 + b &gt; 0.
+</d-math>
+
+<p>Adding the last two inequalities gives $w_1 + w_2 + 2b &gt; 0$, i.e., $w_1 + w_2 + b &gt; -b \geq 0$, contradicting the second inequality. No weights exist, so no run of the PLA can ever classify all four points correctly; presented with XOR data it updates forever. The failure is in the <em>model class</em>, not the algorithm: the fix, historically, was to stack perceptrons into multiple layers, where a hidden layer can carve the plane with two boundaries and combine them (Lecture 5 onward).</p>
+
+<figure id="xor" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-04/xor.png" alt="The XOR labeling of the unit square: circles at (0,1) and (1,0), squares at (0,0) and (1,1), with two dashed candidate lines, each of which leaves a point on the wrong side." />
+  <figcaption>
+    <strong>Figure 4. XOR.</strong>
+    The two classes sit on opposite diagonals, so any single line puts at least one point on the wrong side. Two lines — one per hidden neuron — suffice, which is the geometric reason for multilayer networks. Original figure drawn for these notes.
+  </figcaption>
+</figure>
+
+<p>The remaining limitations are about the <em>quality</em> of the separator, not its existence: the PLA stops at the first separator it finds, which can hug one class and generalize poorly; the result depends on the order examples are presented; and because the output is a hard label, the model cannot express uncertainty. All three are addressed by the probabilistic reformulation of the next section (and, for the margin problem, by the maximum-margin methods of later lectures).</p>
+
+<h2 id="6-pla-mle-and-map-one-activation-apart">6. PLA, MLE, and MAP: one activation apart</h2>
+
+<h3 id="61-what-the-pla-is-not">6.1 What the PLA is not</h3>
+
+<p>The PLA involves neither MLE nor MAP:</p>
+
+<ul>
+  <li>It is <strong>not a probabilistic model</strong>. A point on one side of the boundary is definitively classified 0 or 1; there is no likelihood and no prior.</li>
+  <li>It <strong>does not optimize an objective</strong>. Many boundaries separate separable data; the PLA finds one of them and stops, without preferring the boundary farthest from the points.</li>
+  <li>It <strong>cannot be gradient-trained</strong>, because the step function’s gradient is 0 wherever it exists and undefined at the jump.</li>
+</ul>
+
+<p>But the question the lecture poses next is the interesting one: <em>could</em> we define a likelihood and get MLE after all? Yes — and the change required is remarkably small.</p>
+
+<h3 id="62-recovering-a-likelihood-the-sigmoid">6.2 Recovering a likelihood: the sigmoid</h3>
+
+<p>Replace the step function with the sigmoid of Section 3.2. The output $\sigma(\mathbf{w}^\top \mathbf{x})$ now lies strictly in $(0, 1)$, which lets us read it as a probability:</p>
+
+<d-math block="">
+P(y = 1 \mid \mathbf{x}, \mathbf{w}) = \sigma(\mathbf{w}^\top \mathbf{x}).
+</d-math>
+
+<p>Each label is then a Bernoulli draw, and for a dataset of $n$ independent examples the likelihood is</p>
+
+<d-math block="">
+L(\mathbf{w}) = \prod_{i=1}^{n} \sigma(\mathbf{w}^\top \mathbf{x}^{[i]})^{\,y^{[i]}} \bigl(1 - \sigma(\mathbf{w}^\top \mathbf{x}^{[i]})\bigr)^{\,1 - y^{[i]}}.
+</d-math>
+
+<p>Taking logs turns the product into a sum:</p>
+
+<d-math block="">
+\ell(\mathbf{w}) = \sum_{i=1}^{n} \Bigl[\, y^{[i]} \log \sigma(\mathbf{w}^\top \mathbf{x}^{[i]}) + (1 - y^{[i]}) \log \bigl(1 - \sigma(\mathbf{w}^\top \mathbf{x}^{[i]})\bigr) \Bigr].
+</d-math>
+
+<p>Maximizing $\ell$ by gradient ascent <strong>is</strong> MLE, and $-\ell$ is exactly the binary cross-entropy loss minimized in practice. The model this produces is <strong>logistic regression</strong> <d-cite key="cox1958"></d-cite>. The gradient is worth writing out, because it explains the family resemblance to the PLA: differentiating gives</p>
+
+<d-math block="">
+\nabla_{\mathbf{w}} \, \ell(\mathbf{w}) = \sum_{i=1}^{n} \bigl(y^{[i]} - \sigma(\mathbf{w}^\top \mathbf{x}^{[i]})\bigr) \, \mathbf{x}^{[i]} = \sum_{i=1}^{n} \bigl(y^{[i]} - \hat{y}^{[i]}\bigr) \, \mathbf{x}^{[i]},
+</d-math>
+
+<p>a sum of <em>error times input</em> terms — the same shape as the PLA update $\mathbf{w} \leftarrow \mathbf{w} + \mathrm{err} \times \mathbf{x}^{[i]}$, except that the error is now the soft residual $y - \hat{y} \in (-1, 1)$ instead of a hard $-1, 0, +1$, every point contributes (not just mistakes), and each contribution is weighted by how wrong the model is. The PLA is what gradient ascent on this likelihood degenerates into when the sigmoid is replaced by a step: residuals collapse to their signs, correct points drop out, and the learning rate is fixed at 1.</p>
+
+<p>So the distance between the classic perceptron and a fully probabilistic model is one activation function. The step function destroys both the likelihood and the gradient; the sigmoid restores both at once.</p>
+
+<h3 id="63-adding-a-prior-map">6.3 Adding a prior: MAP</h3>
+
+<p>MAP estimation maximizes the posterior rather than the likelihood:</p>
+
+<d-math block="">
+p(\mathbf{w} \mid \mathcal{D}) \propto p(\mathcal{D} \mid \mathbf{w}) \, p(\mathbf{w}).
+</d-math>
+
+<p>Take a zero-centered isotropic Gaussian prior, $\mathbf{w} \sim \mathcal{N}(\mathbf{0}, \tau^2 \mathbf{I})$. Its log density is</p>
+
+<d-math block="">
+\log p(\mathbf{w}) = -\frac{\lVert \mathbf{w} \rVert_2^2}{2\tau^2} + \text{const},
+</d-math>
+
+<p>so minimizing the negative log posterior gives</p>
+
+<d-math block="">
+-\ell(\mathbf{w}) + \frac{1}{2\tau^2} \lVert \mathbf{w} \rVert_2^2.
+</d-math>
+
+<p>The prior contributes an $L_2$ penalty on the weights — a zero-centered Gaussian prior <em>is</em> weight decay, with strength $1/\tau^2$. A tight prior (small $\tau$) pulls the weights hard toward zero; as $\tau \to \infty$ the prior flattens and MAP reduces to MLE. This is the first appearance of a pattern the course returns to repeatedly: regularization terms in a loss are priors in disguise.</p>
+
+<h3 id="64-choosing-a-separation-boundary-by-likelihood">6.4 Choosing a separation boundary by likelihood</h3>
+
+<p>Section 3.3 of the original notes raised the question of how an <em>optimal</em> separation boundary is found when the model is probabilistic. The answer is now in place: with the sigmoid reading, “optimal” means maximum likelihood — choose $\theta = (\mathbf{w}, b)$ to maximize $\ell(\theta)$ by gradient ascent, following the direction in which the log-likelihood increases fastest. Unlike the PLA’s first-found separator, the MLE solution is a specific, reproducible point, and its probabilistic outputs support decisions the perceptron cannot make (ranking by confidence, thresholding at a level other than 0.5, calibrating against costs).</p>
+
+<h2 id="7-parallel-histories">7. Parallel histories</h2>
+
+<p>Two research communities arrived at nearly the same model from different directions, and the naming reflects who told the story rather than who got there first <d-cite key="goodfellow2016"></d-cite>.</p>
+
+<ul>
+  <li><strong>1838</strong> — Verhulst introduces the logistic function, to model population growth <d-cite key="verhulst1838"></d-cite>.</li>
+  <li><strong>1943</strong> — McCulloch &amp; Pitts propose logic neurons, with no learning rule <d-cite key="mcculloch1943"></d-cite>.</li>
+  <li><strong>1944</strong> — Berkson introduces the logit <d-cite key="berkson1944"></d-cite>.</li>
+  <li><strong>1957–58</strong> — Rosenblatt’s perceptron pairs a neuron with a learning rule (connectionism) <d-cite key="rosenblatt1958"></d-cite>.</li>
+  <li><strong>1958</strong> — Cox frames logistic regression as general regression (statistics) <d-cite key="cox1958"></d-cite>.</li>
+  <li><strong>1969</strong> — Minsky &amp; Papert publish the perceptron’s limits, XOR among them <d-cite key="minsky1969"></d-cite>.</li>
+  <li><strong>1986</strong> — Rumelhart, Hinton &amp; Williams combine backpropagation with sigmoids <d-cite key="rumelhart1986"></d-cite>, which can be read as solving the 1969 problem by stacking the 1958 model and doing MLE by gradient ascent through the chain rule.</li>
+</ul>
+
+<p>Why, then, is the perceptron rather than logistic regression treated as the ancestor of deep learning, given that the sigmoid version is the one that actually trains by gradient ascent? Rosenblatt’s framing was biological rather than statistical, it shipped with a learning rule and a hardware prototype (the Mark I Perceptron), and “neuron” carries a narrative that “logistic model” does not. The architectural vocabulary followed the metaphor. Had the statisticians won the naming argument, the field might speak of multi-layer logistic models instead.</p>
+
+<h2 id="8-notational-conventions-for-neural-networks">8. Notational conventions for neural networks</h2>
+
+<h3 id="81-from-one-neuron-to-many-training-examples">8.1 From one neuron to many training examples</h3>
+
+<p>For one training example $\mathbf{x} \in \mathbb{R}^m$, the net input of a single neuron is</p>
+
+<d-math block="">
+z = \mathbf{x}^\top \mathbf{w} + b.
+</d-math>
+
+<p>If we have $n$ training examples stacked as the rows of the design matrix $\mathbf{X} \in \mathbb{R}^{n \times m}$, the same computation for all examples at once is</p>
+
+<d-math block="">
+\mathbf{z} = \mathbf{X} \mathbf{w} + b, \qquad \mathbf{z} \in \mathbb{R}^{n \times 1},
+</d-math>
+
+<p>where the scalar $b$ is added to every entry (broadcasting). Computing the prediction for one example is what is now often called “inference” in deep learning; the matrix form is the same mathematics, arranged so a computer can do all $n$ dot products in one optimized operation.</p>
+
+<h3 id="82-a-fully-connected-layer">8.2 A fully-connected layer</h3>
+
+<p>Next we put $h$ neurons side by side. Every input feeds every neuron, which is why the layer is called <strong>fully connected</strong>. The inputs are weighted differently for each neuron: each neuron has its own weight vector, so even though all neurons see the same inputs, they can compute different outputs — geometrically, each neuron is its own perceptron with its own boundary, and the layer reports where the input sits relative to all $h$ boundaries at once. Collecting the $h$ weight vectors as the rows of a matrix gives</p>
+
+<d-math block="">
+\mathbf{x} = \begin{bmatrix} x_1 \\ x_2 \\ \vdots \\ x_m \end{bmatrix},
+\qquad
+\mathbf{W} = \begin{bmatrix}
+w_{1,1} &amp; w_{1,2} &amp; \cdots &amp; w_{1,m} \\
+w_{2,1} &amp; w_{2,2} &amp; \cdots &amp; w_{2,m} \\
+\vdots &amp; \vdots &amp; \ddots &amp; \vdots \\
+w_{h,1} &amp; w_{h,2} &amp; \cdots &amp; w_{h,m}
+\end{bmatrix} \in \mathbb{R}^{h \times m}.
+</d-math>
+
+<p>Note the indexing convention: $w_{i,j}$ is the weight connecting the $j$-th <strong>input</strong> to the $i$-th <strong>output</strong>. Row $i$ of $\mathbf{W}$ is the weight vector of neuron $i$.</p>
+
+<figure id="multi-neuron" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-04/multi-neuron.png" alt="Diagram of a fully-connected layer: a bias input and three inputs x1, x2, x3 on the left, three neurons a1, a2, a3 on the right, and every input connected to every neuron, with the weight w_{2,3} labeled on one connection." />
+  <figcaption>
+    <strong>Figure 5. A fully-connected layer.</strong>
+    With $m = 3$ inputs (plus the constant bias input) and $h = 3$ neurons, every input connects to every neuron: $h \times m = 9$ weights $w_{i,j}$ (input $j$ to neuron $i$), plus one bias per neuron. Original figure drawn for these notes.
+  </figcaption>
+</figure>
+
+<p>For <strong>one training example</strong>, the layer activations are</p>
+
+<d-math block="">
+\mathbf{a} = \sigma\left(\mathbf{W} \mathbf{x} + \mathbf{b}\right), \qquad \mathbf{a} \in \mathbb{R}^{h \times 1},
+</d-math>
+
+<p>where $\mathbf{b} \in \mathbb{R}^h$ holds one bias per neuron and $\sigma$ is applied elementwise.</p>
+
+<p><strong>Worked example.</strong> Let $m = 2$, $h = 2$, $\mathbf{x} = (1, -1)$, $\mathbf{W} = \begin{bmatrix} 1 &amp; 2 \ 0 &amp; -1 \end{bmatrix}$, $\mathbf{b} = (0.5, -0.5)$. Then</p>
+
+<d-math block="">
+\mathbf{z} = \mathbf{W} \mathbf{x} + \mathbf{b} = \begin{bmatrix} (1)(1) + (2)(-1) + 0.5 \\ (0)(1) + (-1)(-1) - 0.5 \end{bmatrix} = \begin{bmatrix} -0.5 \\ \phantom{-}0.5 \end{bmatrix}, \qquad \mathbf{a} = \begin{bmatrix} \sigma(-0.5) \\ \sigma(0.5) \end{bmatrix} \approx \begin{bmatrix} 0.378 \\ 0.622 \end{bmatrix}.
+</d-math>
+
+<p>Neuron 1 (row 1 of $\mathbf{W}$) mostly <em>subtracts</em> the second input; neuron 2 ignores the first input entirely and flips the sign of the second. Same input, different computations — that diversity is the entire point of having more than one neuron. A layer with $h$ neurons and $m$ inputs has $hm + h$ parameters: $h$ weight vectors of length $m$, plus $h$ biases.</p>
+
+<p>For <strong>$n$ training examples</strong> stored in $\mathbf{X} \in \mathbb{R}^{n \times m}$, we transpose $\mathbf{X}$ so the examples become columns, and transpose the result back so that each row is again one example:</p>
+
+<d-math block="">
+\mathbf{A} = \sigma\left(\left[\mathbf{W} \mathbf{X}^\top + \mathbf{b}\right]^\top\right), \qquad \mathbf{A} \in \mathbb{R}^{n \times h}.
+</d-math>
+
+<p>Here $\mathbf{W} \mathbf{X}^\top$ is $h \times n$ and $\mathbf{b}$ is added to every column. Stacking several such layers, where the activations $\mathbf{a}^{(1)}$ of one layer become the inputs of the next, gives the multilayer networks of the coming lectures — and is the structural answer to XOR: the first layer’s neurons draw several boundaries, and the next layer combines them.</p>
+
+<h3 id="83-why-the-wx-notation-is-intuitive">8.3 Why the Wx notation is intuitive</h3>
+
+<p>A matrix-vector product is a linear transformation of the input vector. The identity matrix leaves the input unchanged:</p>
+
+<d-math block="">
+\begin{bmatrix} 1 &amp; 0 \\ 0 &amp; 1 \end{bmatrix}
+\begin{bmatrix} x_1 \\ x_2 \end{bmatrix}
+=
+\begin{bmatrix} x_1 \\ x_2 \end{bmatrix}.
+</d-math>
+
+<p>In general, the product is a weighted sum of the columns of the matrix:</p>
+
+<d-math block="">
+\begin{bmatrix} a &amp; b \\ c &amp; d \end{bmatrix}
+\begin{bmatrix} x \\ y \end{bmatrix}
+= x \begin{bmatrix} a \\ c \end{bmatrix} + y \begin{bmatrix} b \\ d \end{bmatrix}.
+</d-math>
+
+<p>The diagonal entries $a$ and $d$ scale the $x$ and $y$ coordinates, while the off-diagonal entries move $x$ into the $y$ direction ($c$) and $y$ into the $x$ direction ($b$). For example, the diagonal matrices below stretch the axes:</p>
+
+<d-math block="">
+\begin{bmatrix} 3 &amp; 0 \\ 0 &amp; 1 \end{bmatrix}\begin{bmatrix} x \\ y \end{bmatrix} = \begin{bmatrix} 3x \\ y \end{bmatrix},
+\qquad
+\begin{bmatrix} 1 &amp; 0 \\ 0 &amp; 2 \end{bmatrix}\begin{bmatrix} x \\ y \end{bmatrix} = \begin{bmatrix} x \\ 2y \end{bmatrix},
+\qquad
+\begin{bmatrix} 3 &amp; 0 \\ 0 &amp; 2 \end{bmatrix}\begin{bmatrix} x \\ y \end{bmatrix} = \begin{bmatrix} 3x \\ 2y \end{bmatrix}.
+</d-math>
+
+<p>So a layer $\mathbf{W} \mathbf{x}$ maps the input space to a new space, one output coordinate per neuron. Read column-wise, the output is a combination of the columns of $\mathbf{W}$ weighted by the inputs; read row-wise (as in Section 8.2), each output coordinate is one neuron’s dot product. Both readings are the same product, and fluency in switching between them is most of what “matrix intuition” means in this course.</p>
+
+<h2 id="9-a-fully-connected-linear-layer-in-pytorch">9. A fully-connected (linear) layer in PyTorch</h2>
+
+<p>In PyTorch a fully-connected layer is <code class="language-plaintext highlighter-rouge">torch.nn.Linear</code>. The lecture example uses 10 training examples with 5 features each and a layer with 3 outputs:</p>
+
+<d-code block="" language="python">
+import torch
+
+X = torch.arange(50, dtype=torch.float).view(10, 5)   # .view() and .reshape() are equivalent here
+fc_layer = torch.nn.Linear(in_features=5, out_features=3)
+
+print('X dim:', X.size())                  # torch.Size([10, 5])
+print('W dim:', fc_layer.weight.size())    # torch.Size([3, 5])
+print('b dim:', fc_layer.bias.size())      # torch.Size([3])
+
+A = fc_layer(X)                            # .size() is equivalent to .shape
+print('A dim:', A.size())                  # torch.Size([10, 3])
+</d-code>
+
+<p>The weight matrix is stored as <code class="language-plaintext highlighter-rouge">(out_features, in_features)</code>, exactly the $h \times m$ shape of $\mathbf{W}$ above, and the weights and bias are initialized randomly with <code class="language-plaintext highlighter-rouge">requires_grad=True</code>. Since the input follows the design-matrix convention (one row per example), PyTorch computes</p>
+
+<d-math block="">
+\mathbf{A} = \mathbf{X} \mathbf{W}^\top + \mathbf{b},
+</d-math>
+
+<p>which is the same as $\left[\mathbf{W} \mathbf{X}^\top + \mathbf{b}\right]^\top$ from Section 8.2 before the activation. Note that <code class="language-plaintext highlighter-rouge">nn.Linear</code> is only the affine part; the activation function is a separate layer. It is worth verifying the equivalence once by hand — it pins down the transpose convention permanently:</p>
+
+<d-code block="" language="python">
+with torch.no_grad():
+    manual = X @ fc_layer.weight.T + fc_layer.bias   # X W^T + b, by hand
+print(torch.allclose(manual, fc_layer(X)))           # True
+</d-code>
+
+<h3 id="91-about-notation">9.1 About notation</h3>
+
+<p>ML culture is a mix of implementation and model development, and these do not always suggest the same notation. Theory usually writes $\mathbf{W} \mathbf{x}$ with column vectors, while code works with batches stored as rows. A useful tip is to think about how the dot products are computed when writing and implementing matrix multiplication. When switching between theory and code, these rules help:</p>
+
+<d-math block="">
+\mathbf{A} \mathbf{B} = \left(\mathbf{B}^\top \mathbf{A}^\top\right)^\top,
+\qquad
+\left(\mathbf{A} \mathbf{B}\right)^\top = \mathbf{B}^\top \mathbf{A}^\top.
+</d-math>
+
+<p>Be cautious of this when debugging, since it is very easy to make mistakes with shapes. Checking that the inner dimensions match ($n \times m$ times $m \times h$) is usually the fastest way to find the bug.</p>
+
+<h2 id="10-key-takeaways">10. Key takeaways</h2>
+
+<ul>
+  <li>A single neuron computes $z = \mathbf{w}^\top \mathbf{x} + b$ and applies an activation; the bias is just the weight on a constant input $x_0 = 1$. Identity, sigmoid, and step activations give linear regression, logistic regression, and the perceptron from the same template.</li>
+  <li>The decision boundary $\mathbf{w}^\top \mathbf{x} + b = 0$ is a hyperplane with normal vector $\mathbf{w}$; the signed distance $y \, (\mathbf{w}^\top \mathbf{x} + b) / \lVert \mathbf{w} \rVert$ defines the margin.</li>
+  <li>The PLA updates $\mathbf{w} \leftarrow \mathbf{w} + \mathrm{err} \times \mathbf{x}$ on mistakes only. On separable data it provably stops after at most $(R/\gamma)^2$ mistakes (Novikoff); on non-separable data such as XOR it never stops, because no separator exists.</li>
+  <li>Swapping the step for the sigmoid turns the perceptron into logistic regression: the likelihood appears, $-\ell$ is binary cross-entropy, its gradient is a sum of soft (error $\times$ input) terms, and a Gaussian prior turns MAP into $L_2$ weight decay.</li>
+  <li>A fully-connected layer with $h$ neurons and $m$ inputs has $\mathbf{W} \in \mathbb{R}^{h \times m}$ ($w_{i,j}$: input $j$ to neuron $i$) and $hm + h$ parameters. For one example $\mathbf{a} = \sigma(\mathbf{W} \mathbf{x} + \mathbf{b})$; for $n$ examples $\mathbf{A} = \sigma([\mathbf{W} \mathbf{X}^\top + \mathbf{b}]^\top) \in \mathbb{R}^{n \times h}$.</li>
+  <li><code class="language-plaintext highlighter-rouge">nn.Linear(in_features, out_features)</code> stores its weight as <code class="language-plaintext highlighter-rouge">(out_features, in_features)</code> and computes $\mathbf{X} \mathbf{W}^\top + \mathbf{b}$ on a batch; the activation is a separate module. Use the transpose rules to move between theory and code.</li>
+</ul>
+ </d-article>
+
+      <d-appendix>
+        <d-footnote-list></d-footnote-list>
+        <d-citation-list></d-citation-list>
+      </d-appendix>
+    </div>
+
+    <footer class="site-footer">
+  <div class="wrapper">
+    <h2 class="footer-heading">Introduction to Deep Learning and Generative Models</h2>
+
+    <div class="footer-col-wrapper">
+      <div class="footer-col footer-col-1">
+        <ul class="contact-list">
+          <li class="p-name">Ben Lengerich</li><li>
+            <a class="u-email" href="mailto:lengerich@wisc.edu"
+              >lengerich@wisc.edu</a
+            >
+          </li></ul>
+      </div>
+
+      <div class="footer-col footer-col-2"><ul class="social-media-list"><li>
+    <a
+      href="https://github.com/AdaptInfer"
+      target="_blank"
+      ><i class="fab fa-github"></i>
+      <span class="username">AdaptInfer</span></a
+    >
+  </li></ul>
+</div>
+
+      <div class="footer-col footer-col-3">
+        <p>
+          &copy; Copyright 2026 University of Wisconsin.
+          <br />
+          
+        </p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+  </body>
+
+  <d-bibliography
+    src="/dgm-fall-2026/assets/bibliography/2026-09-15-lecture-04-aniruddh.bib"
+  >
+  </d-bibliography>
+
+  <!-- Load jQuery -->
+<script src="//code.jquery.com/jquery-1.12.4.min.js"></script>
+
+<!-- Load Common JS -->
+<script src="/dgm-fall-2026/assets/js/common.js"></script>
+
+
+<!-- Load KaTeX -->
+<link
+  rel="stylesheet"
+  href="//cdnjs.cloudflare.com/ajax/libs/KaTeX/0.10.1/katex.min.css"
+/>
+<script src="//cdnjs.cloudflare.com/ajax/libs/KaTeX/0.10.1/katex.min.js"></script>
+<script src="/dgm-fall-2026/assets/js/katex.js"></script>
+ 
+<!-- Load Anchor JS -->
+<script src="//cdnjs.cloudflare.com/ajax/libs/anchor-js/3.2.2/anchor.min.js"></script>
+<script>
+  anchors.options.visible = "hover";
+  anchors.add("article h2, article h3, article h4, article h5, article h6");
+</script>
+ 
+<!-- Adjust LaTeX JS -->
+<script src="/dgm-fall-2026/assets/js/latex.js"></script>
+
+
+<!-- Include custom icon fonts -->
+<link
+  rel="stylesheet"
+  href="/dgm-fall-2026/assets/css/fontawesome-all.min.css"
+/>
+<link
+  rel="stylesheet"
+  href="/dgm-fall-2026/assets/css/academicons.min.css"
+/>
+
+<!-- Google Analytics -->
+<script>
+  (function (i, s, o, g, r, a, m) {
+    i["GoogleAnalyticsObject"] = r;
+    ((i[r] =
+      i[r] ||
+      function () {
+        (i[r].q = i[r].q || []).push(arguments);
+      }),
+      (i[r].l = 1 * new Date()));
+    ((a = s.createElement(o)), (m = s.getElementsByTagName(o)[0]));
+    a.async = 1;
+    a.src = g;
+    m.parentNode.insertBefore(a, m);
+  })(
+    window,
+    document,
+    "script",
+    "//www.google-analytics.com/analytics.js",
+    "ga",
+  );
+
+  ga("create", "", "auto");
+  ga("send", "pageview");
+</script>
+
+</html>

@@ -71,6 +71,10 @@
               {
                 "editor": "Bella Ren",
                 "editorURL": "https://github.com/BellaRen723"
+              },
+              
+              {
+                "editor": "Shaolun Xu"
               }
               
             ],
@@ -226,6 +230,35 @@
   <figcaption><strong>Figure 2. Max-pooling and mean-pooling.</strong> Different pooling rules summarize a local region into a smaller output. Reproduced from the lecture slides; the original source credit to Raschka and Mirjalili (2019) is retained in the image.</figcaption>
 </figure>
 
+<p><strong>Gradients through pooling.</strong> Consider a window with rows [1, 4] and [3, 2]. The pooled output receives a gradient of 8.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Pooling rule</th>
+      <th>Output</th>
+      <th>Input gradients (top row)</th>
+      <th>Input gradients (bottom row)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Max-pooling</td>
+      <td>4</td>
+      <td>[0, 8]</td>
+      <td>[0, 0]</td>
+    </tr>
+    <tr>
+      <td>Mean-pooling</td>
+      <td>(1 + 4 + 3 + 2) / 4 = 2.5</td>
+      <td>[2, 2]</td>
+      <td>[2, 2]</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>With max-pooling, only the largest entry (4) receives the gradient. With mean-pooling, the derivative of the mean with respect to each entry is <d-math>1/4</d-math>, so each receives <d-math>8/4=2</d-math>.</p>
+
 <h3 id="44-sparse-connectivity-parameter-sharing-and-depth">4.4 Sparse Connectivity, Parameter Sharing, and Depth</h3>
 
 <p>The lecture summarizes the main ideas of CNNs as follows:</p>
@@ -243,6 +276,41 @@
 </ul>
 
 <p><strong>Receptive field</strong> means the part of the original input that can affect a hidden activation. Although one convolutional unit initially sees only a local patch, receptive fields grow with depth because later units combine outputs from earlier local regions.</p>
+
+<h4 id="receptive-field-growth-an-example">Receptive Field Growth: An Example</h4>
+
+<p>Slide 25 illustrates how receptive fields grow as convolutional layers are stacked.</p>
+
+<p>Consider five input activations $x_1, x_2, x_3, x_4, x_5$, followed by two convolutional layers with a kernel size of 3 and stride 1.</p>
+
+<p>In the first hidden layer, the three central activations depend on the following input regions:</p>
+
+<d-math block="">
+\begin{aligned}
+h_2 &amp;\leftarrow (x_1,x_2,x_3),\\
+h_3 &amp;\leftarrow (x_2,x_3,x_4),\\
+h_4 &amp;\leftarrow (x_3,x_4,x_5).
+\end{aligned}
+</d-math>
+
+<p>Each of these activations has a receptive field of three input positions.</p>
+
+<p>In the second hidden layer, the central activation depends on three activations from the previous layer:</p>
+
+<d-math block="">
+g_3 \leftarrow (h_2,h_3,h_4).
+</d-math>
+
+<p>Combining their receptive fields, we obtain</p>
+
+<d-math block="">
+\operatorname{RF}(g_3)
+=\{x_1,x_2,x_3,x_4,x_5\}.
+</d-math>
+
+<p>Therefore, the receptive field grows from three input positions in the first layer to five in the second layer, even though both layers use kernels of size 3.</p>
+
+<p>This illustrates how deeper convolutional layers combine local features into patterns that span larger regions of the original input, as shown in Figure 9.4 on slide 25.</p>
 
 <h2 id="5-cross-correlation-vs-convolution">5. Cross-Correlation vs. Convolution</h2>
 
@@ -263,6 +331,49 @@ p_Z(z)=\sum_x p_X(x)p_Y(z-x).
 </d-math>
 
 <p>These operations are called convolutions. The continuous formula gives a density at $z$, not the probability of the single event $Z=z$.</p>
+
+<h4 id="general-distribution-of-a-sum-of-random-variables">General Distribution of a Sum of Random Variables</h4>
+
+<p>Slide 28 also gives a more general formulation that does not require $X$ and $Y$ to be independent.</p>
+
+<p>Let $Z=X+Y$.</p>
+
+<p><strong>Discrete case.</strong> Using the joint probability mass function $p_{X,Y}$,</p>
+
+<d-math block="">
+p_Z(z)
+=\sum_x p_{X,Y}(x,z-x).
+</d-math>
+
+<p>This expression sums the joint probabilities of all pairs of values whose sum equals $z$.</p>
+
+<p><strong>Continuous case.</strong> If $X$ and $Y$ have a joint probability density function $f_{X,Y}$, then</p>
+
+<d-math block="">
+f_Z(z)
+=\int_{-\infty}^{\infty}
+f_{X,Y}(x,z-x)\,dx.
+</d-math>
+
+<p>Unlike the convolution formulas above, these general expressions also apply when the random variables are dependent, under the corresponding joint mass or density assumptions.</p>
+
+<p>When $X$ and $Y$ are independent, the joint distribution factorizes:</p>
+
+<d-math block="">
+p_{X,Y}(x,y)=p_X(x)p_Y(y)
+</d-math>
+
+<p>for discrete random variables, and</p>
+
+<d-math block="">
+f_{X,Y}(x,y)=f_X(x)f_Y(y)
+</d-math>
+
+<p>for continuous random variables.</p>
+
+<p>Substituting these factorizations into the general formulas recovers the convolution of the two marginal distributions.</p>
+
+<p>The key distinction is that independence is required for this factorization, not for defining the distribution of the sum itself.</p>
 
 <h3 id="52-the-operation-used-in-cnns">5.2 The Operation Used in CNNs</h3>
 
@@ -337,6 +448,14 @@ C_{\text{out}} \times C_{\text{in}} \times K \times K + C_{\text{out}}
 <h2 id="7-cnns-and-backpropagation">7. CNNs and Backpropagation</h2>
 
 <p>Backpropagation in CNNs uses the same multivariable chain rule as before, with one additional constraint: weights are shared. Because one kernel weight is reused in multiple positions, the gradient for that weight must collect contributions from every computational path in which the shared weight appears.</p>
+
+<p>For example, if the same kernel weight is applied at two different regions of the image (so $w_1 = w_2$ due to weight sharing), both copies receive the same update, with optional averaging of the two gradients:</p>
+
+<d-math block="">
+w_1 := w_2 := w_1 - \eta \cdot \frac{1}{2}\left(\frac{\partial L}{\partial w_1} + \frac{\partial L}{\partial w_2}\right).
+</d-math>
+
+<p>So the kernel applied at that layer is changed based on the effect its application on each of the areas of the image has on the loss function, capturing its net effect.</p>
 
 <h3 id="71-backpropagation-through-a-1d-convolution">7.1 Backpropagation Through a 1D Convolution</h3>
 
@@ -514,7 +633,7 @@ are used to update the shared kernel.</p>
 
 <h2 id="9-convolutions-beyond-images">9. Convolutions Beyond Images</h2>
 
-<p>The lecture closes by asking whether convolution-like ideas can be used for non-image data and briefly introduces Graph Convolutional Networks. Images have a regular grid structure, but other datasets have irregular connections, such as cities connected by roads. This extends the general idea of exploiting local structure and shared operations to graph-structured inputs.</p>
+<p>The lecture closes by asking whether convolution-like ideas can be used for non-image data and briefly introduces Graph Convolutional Networks. Images have a regular grid structure, but other datasets have irregular connections, such as cities connected by roads. This extends the general idea of exploiting local structure and shared operations to graph-structured inputs. Instead of sliding the kernel along the axes of an image, a graph convolution applies shared kernel weights to each node’s neighboring nodes (along its edges) to compute the new node value. A typical Graph CNN therefore does not change the structure of the graph from layer to layer; only the node values change (Kipf &amp; Welling, 2016).</p>
 
 <h2 id="10-summary">10. Summary</h2>
 

@@ -166,7 +166,7 @@
   <li>Backpropagation and computation graphs</li>
 </ul>
 
-<p>The thread running through all four: a hard threshold gives us no way to learn from data, so we swap in a smooth activation function, turn the model into a likelihood we can maximize, and then climb that likelihood (equivalently, descend the negative log-likelihood) with gradient descent. In a deep model, backpropagation is how we compute the gradients that gradient descent needs. <d-cite key="lengerich2026"></d-cite></p>
+<p>The thread running through all four: although the classic perceptron can learn using its mistake-driven update rule, its hard threshold activation has a zero derivative almost everywhere and is undefined at the threshold. This prevents ordinary gradient-based optimization through the activation function. By replacing the threshold with a smooth sigmoid, we can formulate a probabilistic model, maximize its log-likelihood (equivalently, minimize the negative log-likelihood), and optimize its parameters using gradient descent. In deeper models, backpropagation computes the gradients needed for these updates. <d-cite key="lengerich2026"></d-cite></p>
 
 <hr />
 
@@ -251,7 +251,7 @@
 
 <h2 id="3-beyond-rosenblatts-perceptron-choosing-an-activation-function">3. Beyond Rosenblatt’s Perceptron: Choosing an Activation Function</h2>
 
-<p>With a hard threshold function we need some way to learn from data, and the threshold gives us no gradient to work with. Everything beyond the classic perceptron comes from swapping out the activation function:</p>
+<p>The classic perceptron uses a hard threshold activation function and learns through a mistake-driven update rule rather than differentiating the activation. However, the hard threshold has a zero derivative almost everywhere and is undefined at the threshold, making it unsuitable for ordinary gradient-based optimization through the activation function. Replacing it with a differentiable sigmoid allows us to compute gradients using the chain rule and optimize the negative log-likelihood using gradient descent.</p>
 
 <table>
   <thead>
@@ -289,7 +289,9 @@ working backward through the computation graph.
 An optimizer then uses the computed gradients to update the parameters.
 For example, gradient descent applies</p>
 
-\[\theta_{t+1} = \theta_t - \eta \nabla_\theta L(\theta_t).\]
+<d-math block="">
+\theta_{t+1} = \theta_t - \eta \nabla_\theta L(\theta_t).
+</d-math>
 
 <p>Thus, backpropagation computes the gradients, while gradient descent performs the parameter update. In PyTorch, these correspond to <code class="language-plaintext highlighter-rouge">loss.backward()</code> and <code class="language-plaintext highlighter-rouge">optimizer.step()</code>, respectively.</p>
 
@@ -530,6 +532,28 @@ f'(x) = \frac{df}{dx} = \lim_{\Delta x \to 0}\frac{f(x + \Delta x) - f(x)}{\Delt
 \frac{\partial v}{\partial u} = 1, \qquad
 \frac{\partial u}{\partial w} = x.
 </d-math>
+
+<p><strong>Worked example: Backpropagation through ReLU.</strong> Consider the computation graph above with <d-math>w=2</d-math>, <d-math>b=1</d-math>, and let <d-math>x=3</d-math>.</p>
+
+<p>In the forward pass:</p>
+
+<d-math block="">
+u=wx=2(3)=6, \qquad v=u+b=7, \qquad a=\operatorname{relu}(7)=7.
+</d-math>
+
+<p>Since <d-math>v&gt;0</d-math>, the ReLU derivative is <d-math>da/dv=1</d-math>. Applying the chain rule, the derivative of the output with respect to the bias is:</p>
+
+<d-math block="">
+\frac{\partial a}{\partial b}=\frac{da}{dv}\frac{\partial v}{\partial b}=1\cdot 1=1.
+</d-math>
+
+<p>Similarly, for the weight:</p>
+
+<d-math block="">
+\frac{\partial a}{\partial w}=\frac{da}{dv}\frac{\partial v}{\partial u}\frac{\partial u}{\partial w}=1\cdot 1\cdot x=3.
+</d-math>
+
+<p>Thus, at these parameter values, a small increase in the bias changes the activation at a rate of 1, while a small increase in the weight changes it at a rate of 3. If <d-math>v&lt;0</d-math>, both gradients become zero because the ReLU derivative is zero. At <d-math>v=0</d-math>, ReLU is not differentiable; implementations commonly choose a derivative value of zero.</p>
 
 <h3 id="75-single-path-graphs">7.5 Single-path graphs</h3>
 

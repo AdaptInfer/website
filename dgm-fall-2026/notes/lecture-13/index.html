@@ -489,6 +489,60 @@ P(X, Y; \theta) = P(Y \mid X; \theta)\, P(X; \theta).
 
 <p>So the two objectives coincide when <d-math>P(X; \theta)</d-math> does not depend on <d-math>\theta</d-math>, which is the condition stated in the lecture (“same optimization when <d-math>P(X;\theta)</d-math> is invariant to <d-math>\theta</d-math>”). The lecture reaches the same conclusion through the equivalent route <d-math>P(Y \mid X; \theta) = P(X \mid Y; \theta) P(Y; \theta) / P(X; \theta)</d-math>. Otherwise, generative learning also spends effort modeling how the features themselves are distributed.</p>
 
+<h3 id="worked-example-why-the-two-objectives-can-differ">Worked Example: Why the Two Objectives Can Differ</h3>
+
+<p>The parameter vector <d-math>\theta</d-math> represents the weights or distribution parameters learned during training. Both approaches optimize these parameters, but they maximize different likelihoods:</p>
+
+<ul>
+  <li><strong>Discriminative:</strong> Maximize <d-math>P(Y \mid X;\theta)</d-math>, making the observed labels likely given the inputs.</li>
+  <li><strong>Generative:</strong> Maximize <d-math>P(X,Y;\theta)</d-math>, making the observed inputs and labels jointly likely.</li>
+</ul>
+
+<p>Consider two possible parameter settings, <d-math>\theta_A</d-math> and <d-math>\theta_B</d-math>.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Quantity</th>
+      <th><d-math>\theta_A</d-math></th>
+      <th><d-math>\theta_B</d-math></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Joint likelihood <d-math>P(X,Y;\theta)</d-math></td>
+      <td>0.20</td>
+      <td>0.30</td>
+    </tr>
+    <tr>
+      <td>Marginal likelihood <d-math>P(X;\theta)</d-math></td>
+      <td>0.25</td>
+      <td>0.60</td>
+    </tr>
+    <tr>
+      <td>Conditional likelihood <d-math>P(Y\mid X;\theta)</d-math></td>
+      <td>0.80</td>
+      <td>0.50</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Using Bayes’ theorem:</p>
+
+<d-math block="">
+P(Y\mid X;\theta)=\frac{P(X,Y;\theta)}{P(X;\theta)}.
+</d-math>
+
+<p>The <strong>generative model</strong> chooses <d-math>\theta_B</d-math> because <d-math>0.30 &gt; 0.20</d-math>.</p>
+
+<p>The <strong>discriminative model</strong> chooses <d-math>\theta_A</d-math> because <d-math>0.80 &gt; 0.50</d-math>.</p>
+
+<p>Thus, maximizing the joint likelihood and maximizing the conditional likelihood can select different parameters.</p>
+
+<p><strong>When are they equivalent?</strong> If <d-math>P(X;\theta)</d-math> remains constant as <d-math>\theta</d-math> changes, the denominator cannot affect which parameter setting maximizes the objective. In that case, both optimizations select the same parameters.</p>
+
+<p>This differs from classification, where <d-math>P(X)</d-math> can always be omitted when maximizing over the class label <d-math>Y</d-math>, because the input and trained model are fixed.</p>
+
 <h3 id="32-logistic-regression-and-naive-bayes">3.2 Logistic Regression and Naive Bayes</h3>
 
 <p>Logistic regression and Naive Bayes are the classic discriminative–generative pair, introduced in Section 2. The lecture compares them as follows:</p>
@@ -692,6 +746,57 @@ p_\theta(z \mid x) = \frac{p_\theta(x \mid z)\, p(z)}{p_\theta(x)} \;\propto\; p
 </d-math>
 
 <p>where <d-math>Enc_i(\mathbf{x})</d-math> is the <d-math>i</d-math>-th component of the latent representation. As with L1 regularization of weights in Lecture 9, the L1 penalty pushes many of these components to zero (or near zero), so each input is described by only a few active latent features. Sparsity is one kind of prior on the representation, just as the L1 penalty on weights corresponds to MAP estimation with a Laplace prior (Section 2.6).</p>
+
+<p><strong>Worked example: How does L1 encourage sparsity?</strong></p>
+
+<p>The L1 penalty discourages the encoder from assigning large activations to every latent feature. Consider two possible latent representations of the same input:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th> </th>
+      <th>Representation A</th>
+      <th>Representation B</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Latent vector <d-math>h</d-math></td>
+      <td><d-math>[0.8,0.6,0.9]</d-math></td>
+      <td><d-math>[0,0,1]</d-math></td>
+    </tr>
+    <tr>
+      <td>Reconstruction error</td>
+      <td>0.10</td>
+      <td>0.20</td>
+    </tr>
+    <tr>
+      <td>L1 penalty <d-math>\sum_i \lvert h_i \rvert</d-math></td>
+      <td>2.30</td>
+      <td>1.00</td>
+    </tr>
+    <tr>
+      <td>Total loss</td>
+      <td>2.40</td>
+      <td>1.20</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Although representation B has a slightly higher reconstruction error, its smaller L1 penalty gives it a lower total loss. The training objective therefore favors B in this example.</p>
+
+<p>More generally, the loss can include a regularization strength <d-math>\lambda</d-math>:</p>
+
+<d-math block="">
+\mathcal{L} = \lVert \mathbf{x} - Dec(Enc(\mathbf{x})) \rVert_2^2
++ \lambda \sum_i \lvert Enc_i(\mathbf{x}) \rvert.
+</d-math>
+
+<p>A larger <d-math>\lambda</d-math> encourages stronger sparsity, potentially at the cost of reconstruction accuracy.</p>
+
+<p><strong>How is this different from dropout?</strong> Dropout randomly sets selected activations to zero during training. In contrast, L1 regularization encourages the encoder itself to produce zero or near-zero activations, even without randomly disabling neurons.</p>
+
+<p>Sparsity does not, however, guarantee that every learned feature is interpretable.</p>
 
 <p>Sparse representations are useful for <strong>post-hoc interpretability</strong>: because only a few features are active for any input, individual features are easier to inspect and often correspond to a single recognizable concept. A prominent example is Anthropic’s “Scaling Monosemanticity” work, which trained sparse autoencoders on the internal activations of a production large language model and extracted millions of features, many of which are interpretable (for example, a feature that responds to sycophantic praise) and can be used to steer the model’s behavior. <d-cite key="templeton2024"></d-cite></p>
 

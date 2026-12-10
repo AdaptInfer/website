@@ -1,0 +1,793 @@
+<!doctype html>
+<html>
+  <head>
+    <head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="content-language" content="en" />
+  <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+  <title>
+    STAT 453 | Lecture 20: Aligning LLMs: SFT, RLHF, and DPO
+  </title>
+  <meta name="description" content="STAT 453 - University of Wisconsin-Madison - Fall 2026
+" />
+
+  <link
+    rel="shortcut icon"
+    href="/dgm-fall-2026/assets/img/favicon.ico"
+  />
+
+  <link rel="stylesheet" href="/dgm-fall-2026/assets/css/main.css" />
+  <link
+    rel="canonical"
+    href="/dgm-fall-2026/notes/lecture-20/"
+  />
+
+  
+  <!-- Load Latex JS -->
+  <script src="https://cdn.jsdelivr.net/npm/latex.js@0.11.1/dist/latex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/latex.js@0.11.1/dist/latex.component.js"></script>
+  
+</head>
+
+    <script src="/dgm-fall-2026/assets/js/distillpub/template.v2.js"></script>
+    <script src="/dgm-fall-2026/assets/js/distillpub/transforms.v2.js"></script>
+  </head>
+
+  <d-front-matter>
+    <script type="text/json">
+      {
+            "title": "Lecture 20: Aligning LLMs: SFT, RLHF, and DPO",
+            "description": "Post-training replaces likelihood with a reward. This lecture covers three ways to get that reward signal, from demonstrations, from a learned reward model, and from preference pairs directly.",
+            "published": "November 17, 2026",
+            "lecturers": [
+              
+              {
+                "lecturer": "Ben Lengerich",
+                "lecturerURL": "https://adaptinfer.org"
+              }
+              
+            ],
+            "authors": [
+              
+              {
+                "author": "Yushan Qin"
+              },
+              
+              {
+                "author": "Lexian Cai"
+              }
+              
+            ],
+            "editors": [
+              
+              {
+                "editor": "Dharini Venkatesan"
+              },
+              
+              {
+                "editor": "Lang Zhou",
+                "editorURL": "https://github.com/lzhou322"
+              }
+              
+            ],
+            "katex": {
+              "delimiters": [
+                {
+                  "left": "$",
+                  "right": "$",
+                  "display": false
+                },
+                {
+                  "left": "$$",
+                  "right": "$$",
+                  "display": true
+                }
+              ]
+            }
+          }
+    </script>
+  </d-front-matter>
+
+  <body>
+    <header class="site-header">
+  <div class="wrapper">
+    <span class="site-title">
+      <a class="page-link" href="https://adaptinfer.org/dgm-fall-2026/"
+        >STAT 453</a
+      >
+    </span>
+
+    <nav class="site-nav">
+      <input type="checkbox" id="nav-trigger" class="nav-trigger" />
+      <label for="nav-trigger">
+        <span class="menu-icon">
+          <svg viewBox="0 0 18 15" width="18px" height="15px">
+            <path
+              fill="#424242"
+              d="M18,1.484c0,0.82-0.665,1.484-1.484,1.484H1.484C0.665,2.969,0,2.304,0,1.484l0,0C0,0.665,0.665,0,1.484,0 h15.031C17.335,0,18,0.665,18,1.484L18,1.484z"
+            />
+            <path
+              fill="#424242"
+              d="M18,7.516C18,8.335,17.335,9,16.516,9H1.484C0.665,9,0,8.335,0,7.516l0,0c0-0.82,0.665-1.484,1.484-1.484 h15.031C17.335,6.031,18,6.696,18,7.516L18,7.516z"
+            />
+            <path
+              fill="#424242"
+              d="M18,13.516C18,14.335,17.335,15,16.516,15H1.484C0.665,15,0,14.335,0,13.516l0,0 c0-0.82,0.665-1.484,1.484-1.484h15.031C17.335,12.031,18,12.696,18,13.516L18,13.516z"
+            />
+          </svg>
+        </span>
+      </label>
+
+      <div class="trigger">
+        <a class="page-link" href="/dgm-fall-2026/logistics/"
+          >logistics</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/lectures/"
+          >lectures</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/notes/">notes</a>
+        <a class="page-link" href="/dgm-fall-2026/calendar/"
+          >calendar</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/homework/"
+          >homework</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/project/">project</a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+
+    <div class="page-content">
+      <d-title>
+        <h1>Lecture 20: Aligning LLMs: SFT, RLHF, and DPO</h1>
+        <p>Post-training replaces likelihood with a reward. This lecture covers three ways to get that reward signal, from demonstrations, from a learned reward model, and from preference pairs directly.</p>
+      </d-title>
+
+      <d-byline></d-byline>
+
+      <d-article> <h2 id="1-why-likelihood-is-not-enough">1. Why likelihood is not enough</h2>
+
+<p>Last lecture covered pretraining: next-token maximum likelihood on trillions of tokens, with scaling laws in which the loss falls as a power law in parameters, data, and compute.</p>
+
+<p>Pretraining teaches a model which text is <strong>likely</strong>, but likely text is not always <strong>correct</strong>. Maximum likelihood estimation (MLE) has no notion of truth, no task goal, and no reward, and these gaps show up in what the model learns and in how it generates.</p>
+
+<h3 id="11-the-model-learns-the-corpus-not-what-is-right">1.1 The model learns the corpus, not what is right</h3>
+
+<p>MLE is equivalent to minimizing the forward KL divergence from the training corpus to the model:</p>
+
+<d-math block="">
+\arg\max_\theta \mathbb{E}_{x\sim p_{\text{corpus}}}[\log p_\theta(x)] = \arg\min_\theta \mathrm{KL}(p_{\text{corpus}} \,\Vert \, p_\theta).
+</d-math>
+
+<p>The target here is the corpus, not the world. MLE never checks whether a sentence is true; it only learns how often sentences like it appear. Duplicates, spam, toxic text, and stale facts therefore get probability in proportion to their frequency, and a document repeated $k$ times counts $k$ times. A false claim that appears often becomes likely, and the model has no way to tell that it is wrong.
+Because frequency is all MLE sees, data selection becomes part of the objective: filtering and deduplication change what the model learns. RefinedWeb, for example, kept only about 12% of Common Crawl <d-cite key="penedo2023refinedweb"></d-cite>.</p>
+
+<h3 id="12-the-model-spreads-probability-onto-bad-text">1.2 The model spreads probability onto bad text</h3>
+
+<p>The forward KL is large wherever the corpus has mass but the model does not, so the model must cover every mode of the data. A model with limited capacity cannot cover them all tightly, and some of its probability lands between the modes, on incoherent text. This behavior is called <strong>mode-covering</strong>. Rare patterns must still get some probability too, so the model can end up memorizing them.</p>
+
+<figure class="l-body">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-20/kl-modes.png" />
+  <figcaption>
+    <strong>Forward KL covers modes; reverse KL picks one.</strong>
+    The MLE fit (red) covers both modes and puts mass in the gap between them.
+  </figcaption>
+</figure>
+
+<p>For a discrete corpus, expected negative log-likelihood equals corpus entropy plus <d-math>\mathrm{KL}(p_{\mathrm{data}}\Vert p_\theta)</d-math>. The entropy is fixed by the data. The figure illustrates a restricted model family in which fitting both modes also puts probability between them.</p>
+
+<h3 id="which-distributions-does-each-kl-compare">Which distributions does each KL compare?</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Setting</th>
+      <th>KL divergence</th>
+      <th>What it measures</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Maximum likelihood</td>
+      <td><d-math>\mathrm{KL}(p_{\mathrm{data}}(x)\Vert p_\theta(x))</d-math></td>
+      <td>Data fit in observation space</td>
+    </tr>
+    <tr>
+      <td>VAE inference gap</td>
+      <td><d-math>\mathrm{KL}(q_\phi(z\mid x)\Vert p_\theta(z\mid x))</d-math></td>
+      <td>How far the encoder’s approximation is from the model posterior for one observation</td>
+    </tr>
+    <tr>
+      <td>KL-regularized RLHF</td>
+      <td><d-math>\mathrm{KL}(\pi_\theta(y\mid x)\Vert\pi_{\mathrm{ref}}(y\mid x))</d-math></td>
+      <td>How far the policy moves from the reference for one prompt</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Lecture 14 gives the identity <d-math>\log p_\theta(x)=\mathrm{ELBO}(x)+\mathrm{KL}(q_\phi(z\mid x)\Vert p_\theta(z\mid x))</d-math>. A restricted encoder can favor one latent posterior mode for a particular observation. The mode coverage of generated data is a property of the marginal <d-math>p_\theta(x)</d-math>. Averaging the identity over data yields the following decomposition, for discrete observations and finite terms.</p>
+
+<d-math block="">
+\begin{aligned}
+-\mathbb E_{\mathrm{data}}[\mathrm{ELBO}(x)]
+&amp;= H(p_{\mathrm{data}})+\mathrm{KL}(p_{\mathrm{data}}\Vert p_\theta)\\
+&amp;\quad+\mathbb E_{\mathrm{data}}[\mathrm{KL}(q_\phi(z\mid x)\Vert p_\theta(z\mid x))].
+\end{aligned}
+</d-math>
+
+<p>The two KL terms separate data fit from the accuracy of the posterior approximation. See <a href="https://arxiv.org/html/1312.6114v11#S2.SS2">Kingma and Welling, §2.2</a>.</p>
+
+<p>Mode-covering makes generation fail in two directions <d-cite key="holtzman2020curious"></d-cite>. Sampling from the full distribution eventually draws from the unreliable tail, and every later token builds on the mistake; prompted with a story about English-speaking unicorns, pure sampling invents “Bolivian Cavalleros” and drifts into nonsense. Always picking the most likely token, as greedy decoding and beam search do, has the opposite problem: once the model repeats a phrase, repeating it again becomes more likely, and beam search loops on “Universidad Nacional Autónoma de México.” Human text lies between these extremes.</p>
+
+<p>Decoding tricks such as temperature and top-$p$ sampling, which samples only from the smallest set of tokens covering probability $p$, help by trimming the tail. They cannot, however, make the model prefer answers that are right or useful, because likelihood contains no such preference. Post-training adds it.</p>
+
+<hr />
+<h3 id="13-entropy-and-model-confidence">1.3 Entropy and model confidence</h3>
+
+<p>Token-level entropy measures the uncertainty of the model when predicting the next token:</p>
+
+<d-math block="">
+H_t = -\sum_v p_\theta(v \mid x_{1:t-1}) \log p_\theta(v \mid x_{1:t-1}).
+</d-math>
+
+<p>Low entropy indicates high confidence, while high entropy indicates greater uncertainty. However, a confident prediction is not necessarily correct. So do we want a model with low or high entropy? Section 1.2 already suggests the answer: neither extreme generates good text.</p>
+
+<p>Recall from variational inference that the log-likelihood splits into the ELBO and a KL term:</p>
+
+<d-math block="">
+\log p(x\mid\theta) = \mathbb{E}_{z\sim q}[\log p(x,z\mid\theta)] + H(q) + \mathrm{KL}\big(q(z\mid x) \,\Vert \, p(z\mid x,\theta)\big),
+</d-math>
+
+<p>and since the KL term is never negative,</p>
+
+<d-math block="">
+\log p(x\mid\theta) \geq \mathbb{E}_{z\sim q}[\log p(x,z\mid\theta)] + H(q) = \mathrm{ELBO}.
+</d-math>
+
+<p>Maximizing the ELBO pushes up the entropy of $q(z)$. The lecture left an open question: does maximizing likelihood similarly push up the entropy of $p(x\mid\theta)$?</p>
+
+<p>The entropy term encourages diversity in the variational distribution. In language generation, too much entropy may produce incoherent text, while too little entropy may lead to repetitive responses.</p>
+
+<h3 id="14-top-k-and-top-p-sampling">1.4 Top-k and top-p sampling</h3>
+
+<p>Both top-k and top-p sampling improve generation by removing unlikely tokens during decoding.</p>
+
+<ul>
+  <li><strong>Top-k sampling:</strong> selects a fixed number of tokens with the highest probabilities.</li>
+  <li><strong>Top-p sampling:</strong> selects the smallest set of tokens whose cumulative probability reaches a threshold $p$.</li>
+</ul>
+
+<d-math block="">
+V^{(p)} = \text{smallest set such that }
+\sum_{v\in V^{(p)}}p_\theta(v\mid x_{1:t-1}) \geq p.
+</d-math>
+
+<p>The probabilities of the selected tokens are then normalized:</p>
+
+<d-math block="">
+p'(v\mid x_{1:t-1}) =
+\frac{p_\theta(v\mid x_{1:t-1})}
+{\sum_{u\in V^{(p)}}p_\theta(u\mid x_{1:t-1})},
+\quad v\in V^{(p)}.
+</d-math>
+
+<p>Unlike top-k, top-p adjusts the number of candidate tokens based on the model’s confidence. Both methods preserve randomness while reducing the chance of generating incoherent text.</p>
+
+<h3 id="15-improving-the-training-objective">1.5 Improving the training objective</h3>
+
+<p>Another approach is to modify the training objective rather than only changing the decoding process.</p>
+
+<p><strong>Entropy bonus.</strong> An additional entropy term encourages the model to maintain diversity:</p>
+
+<d-math block="">
+\max_\theta \;
+\mathbb{E}[\log p_\theta(x)]
++\lambda\sum_t H[p_\theta(\cdot\mid x_{1:t-1})].
+</d-math>
+
+<p><strong>Label smoothing.</strong> Instead of assigning all target probability to the correct token, a small amount of probability is distributed among other tokens:</p>
+
+<d-math block="">
+y_{\text{true}}=1-\epsilon,
+\qquad
+y_{\text{other}}=\frac{\epsilon}{V-1}.
+</d-math>
+
+<p>This helps prevent excessive confidence during training.</p>
+
+<p><strong>Unlikelihood training.</strong> The model is penalized for assigning high probabilities to undesirable tokens, such as repeated tokens:</p>
+
+<d-math block="">
+\mathcal{L}_{\text{UL}}
+=-\sum_{c\in C_t}\log(1-p_\theta(c\mid x_{1:t-1})).
+</d-math>
+
+<p>Here $C_t$ is a set of tokens we want to discourage at step $t$, for example tokens already used.</p>
+
+<p><strong>Scheduled sampling.</strong> During training, the model normally receives the true previous tokens, but during generation it relies on its own predictions. This mismatch is called <strong>exposure bias</strong>. Scheduled sampling reduces this mismatch by occasionally feeding the model its own predictions during training.</p>
+
+<p>These methods address several limitations of maximum likelihood training, but they do not directly optimize the usefulness of model responses. This motivates post-training based on rewards and preferences.</p>
+
+<h2 id="2-post-training-optimizes-a-reward">2. Post-training optimizes a reward</h2>
+
+<p>Post-training treats the model as a <em>policy</em> $\pi_\theta$ that answers a prompt $x$ with a response $y$, and it maximizes a reward instead of likelihood:</p>
+
+<d-math block="">
+\max_\theta \; \mathbb{E}_{x,\; y \sim \pi_\theta}\big[R(x, y)\big].
+</d-math>
+
+<p>The difficulty is that no one can write down $R$. Every post-training method is therefore defined by <strong>where it gets its reward signal</strong>:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Method</th>
+      <th>Source of the reward signal</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>SFT (supervised fine-tuning)</td>
+      <td>demonstrations of good responses</td>
+    </tr>
+    <tr>
+      <td>RLHF (RL from human feedback)</td>
+      <td>a reward model learned from human comparisons</td>
+    </tr>
+    <tr>
+      <td>DPO (direct preference optimization)</td>
+      <td>the likelihood of preference pairs</td>
+    </tr>
+    <tr>
+      <td>RLVR (RL from verifiable rewards)</td>
+      <td>a program that checks the answer (next lecture)</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr />
+
+<h2 id="3-sft-imitates-demonstrations">3. SFT imitates demonstrations</h2>
+
+<p>The simplest reward signal is a set of good examples. Supervised fine-tuning, also called <strong>behavior cloning</strong>, trains the model to reproduce them. It teaches instruction following well, but it overfits quickly and cannot express trade-offs between answers.</p>
+
+<h3 id="31-the-sft-loss-is-the-pretraining-loss-masked-to-the-response">3.1 The SFT loss is the pretraining loss, masked to the response</h3>
+
+<p>SFT trains on pairs $(x_i, y_i)$ of prompts and good responses. InstructGPT <d-cite key="ouyang2022training"></d-cite> popularized the approach, with human labelers writing responses to prompts that users had sent to the OpenAI API.
+The loss is the same next-token loss used in pretraining, applied only to response tokens:</p>
+
+<d-math block="">
+\mathcal{L}_{\text{SFT}}(\theta) = -\sum_{t=1}^{|y|} \log p_\theta(y_t \mid x, y_{\lt t}).
+</d-math>
+
+<p>In the sequence <code class="language-plaintext highlighter-rouge">&lt;user&gt; What is 2+2 ? &lt;assistant&gt; 2+2 = 4 . &lt;end&gt;</code>, the prompt tokens serve only as context, and each response token is a target.
+During training, each target is predicted from the <em>true</em> previous tokens, a scheme called <strong>teacher forcing</strong>. During generation, the model conditions on its <em>own</em> previous tokens, so its errors can compound (exposure bias, Section 1.5).</p>
+
+<p>The SFT set is tiny, roughly $10^4$–$10^5$ demonstrations against about $10^{13}$ pretraining tokens, but we trust it more, so a separate stage lets us weight it heavily.</p>
+
+<h3 id="32-instruction-tuning-teaches-a-general-skill">3.2 Instruction tuning teaches a general skill</h3>
+
+<p>FLAN <d-cite key="wei2022finetuned"></d-cite> rewrote more than 60 datasets as natural-language instructions (“Translate to French: …”, “Is this review positive or negative? …”) and fine-tuned one 137B model on all of them.
+On task types it never saw in training, that model beat zero-shot 175B GPT-3 on 20 of 25 tasks, and its advantage grew with more tasks and larger models.
+FLAN’s model had learned the general skill of <strong>following an instruction</strong>, not just the individual tasks.</p>
+
+<h3 id="33-sft-overfits-within-a-few-epochs">3.3 SFT overfits within a few epochs</h3>
+
+<p>A few thousand demonstrations cannot constrain billions of parameters for long. After a few epochs, the model memorizes the demonstrations: its training loss keeps falling, but its validation loss turns upward.
+The standard remedy applies here too: watch the validation loss and keep the checkpoint where it is lowest, usually after one to three epochs.</p>
+
+<figure class="l-body">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-20/sft-overfit.png" />
+  <figcaption>
+    <strong>SFT overfits fast.</strong>
+    Validation loss bottoms out at epoch 2 while training loss keeps falling. Keep the epoch-2 checkpoint.
+  </figcaption>
+</figure>
+
+<p>Overfitting is not SFT’s only limit. Because SFT imitates text, it copies <strong>surface behavior</strong>, and nothing forces it to learn why a response is good. Because it sees one response per prompt, it also cannot represent <strong>trade-offs between responses</strong> that are almost equally good.</p>
+
+<h3 id="34-distillation-is-sft-on-a-teachers-outputs">3.4 Distillation is SFT on a teacher’s outputs</h3>
+
+<p>When the demonstrations come from a stronger model instead of from people, SFT becomes <strong>distillation</strong> <d-cite key="hinton2015distilling"></d-cite>. The dataset is $(x_i, y_{\text{teacher}})$, and the loss is unchanged: <d-math>-\mathbb{E}_x \log p_\theta(y_{\text{teacher}} \mid x)</d-math>.
+Distillation transfers abilities such as reasoning into smaller models that are cheaper to run; the Phi models, Gemma, and many open reasoning models are built this way.
+Distilling another lab’s model is contested; in February 2026, Anthropic reported such distillation of Claude as a terms-of-service violation.</p>
+
+<hr />
+
+<h2 id="4-preferences-capture-what-demonstrations-miss">4. Preferences capture what demonstrations miss</h2>
+
+<p>A good response balances competing goals: accuracy against simplicity, brevity against completeness, caution against usefulness. Often no single answer is best, so a single demonstration cannot capture the trade-off. <strong>Comparisons</strong> can, and a reward model turns them into a score we can optimize.</p>
+
+<h3 id="41-a-comparison-says-which-of-two-responses-is-better">4.1 A comparison says which of two responses is better</h3>
+
+<p>A preference example is a triple $(x, y_w, y_l)$ with $y_w \succ y_l$: for prompt $x$, the “winner” $y_w$ is preferred to the “loser” $y_l$.
+The symbol $\succ$ denotes a <strong>partial order</strong>, since we can compare two responses to the same prompt but not responses to different prompts.
+From such triples, the model learns <strong>relative quality</strong> instead of copying one example.</p>
+
+<p>People find comparisons easier to give than demonstrations: they may not be able to write an ideal answer, but they can usually say which of two answers they prefer. Chat interfaces collect this data by showing two responses side by side or by asking labelers to rank several outputs.</p>
+
+<h3 id="42-a-reward-model-is-a-logistic-regression-on-score-differences">4.2 A reward model is a logistic regression on score differences</h3>
+
+<p>The Bradley–Terry model <d-cite key="bradley1952rank"></d-cite>, from the 1950s, turns comparisons into scores. It models the probability of a preference as the sigmoid of a reward difference:</p>
+
+<d-math block="">
+P(y_w \succ y_l \mid x) = \sigma\big(r_\phi(x, y_w) - r_\phi(x, y_l)\big),
+\qquad
+\mathcal{L}_{\text{RM}}(\phi) = -\mathbb{E}\Big[\log \sigma\big(r_\phi(x, y_w) - r_\phi(x, y_l)\big)\Big].
+</d-math>
+
+<p>The reward model $r_\phi$ is usually the SFT model with its output layer replaced by a <strong>scalar head</strong> that maps (prompt, response) to a score.
+Training it is logistic regression on the score difference.
+Because comparisons share a prompt, adding any offset <d-math>c(x)</d-math> leaves all within-prompt Bradley–Terry probabilities unchanged. Multiplying rewards by a positive constant preserves the ranking but changes those probabilities when the sigmoid temperature is fixed. A reward gap of 1 gives a preference probability of about 0.731, while doubling it to 2 gives about 0.881.</p>
+
+<h3 id="43-the-recipe-began-with-a-simulated-backflip">4.3 The recipe began with a simulated backflip</h3>
+
+<p>Christiano et al. <d-cite key="christiano2017deep"></d-cite> introduced this recipe for robotics. A person compared pairs of short video clips of a simulated agent, a reward model was fit to the comparisons, and an RL agent maximized the learned reward, producing new clips to compare.
+With about 900 comparisons, under an hour of human time and feedback on under 1% of the agent’s interactions, the agent learned a backflip.
+The recipe suits any goal that is <strong>easy to recognize but hard to specify</strong>, and InstructGPT applied it to text.</p>
+
+<hr />
+
+<h2 id="5-rlhf-optimizes-the-learned-reward-on-a-leash">5. RLHF optimizes the learned reward, on a leash</h2>
+
+<p>RLHF trains the policy to maximize the reward model’s score while staying close to the SFT model. It works well, but because the reward model is only a proxy, pushing too hard leads to <strong>reward hacking</strong>, and human preferences do not guarantee <strong>truth</strong>.</p>
+
+<figure class="l-page">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-20/rlhf-pipeline.png" />
+  <figcaption>
+    <strong>The RLHF pipeline</strong> <d-cite key="huyen2023rlhf"></d-cite>.
+    Pretraining on more than 1T tokens, SFT on 10K–100K demonstrations, a reward model trained on 100K–1M comparisons, and RL on 10K–100K prompts.
+  </figcaption>
+</figure>
+
+<h3 id="51-the-kl-term-keeps-the-policy-where-the-reward-model-is-reliable">5.1 The KL term keeps the policy where the reward model is reliable</h3>
+
+<p>RLHF maximizes the expected reward minus a penalty for moving away from a frozen reference model $\pi_{\text{ref}}$, which is the SFT model:</p>
+
+<d-math block="">
+\max_\theta \; \mathbb{E}_{x\sim\mathcal{D},\; y\sim\pi_\theta(\cdot\mid x)}\big[r_\phi(x, y)\big] \;-\; \beta\, \mathrm{KL}\big(\pi_\theta(\cdot\mid x) \,\Vert \, \pi_{\text{ref}}(\cdot\mid x)\big).
+</d-math>
+
+<p>The penalty exists because the reward model was trained on responses similar to those of $\pi_{\text{ref}}$; on very different responses, its scores are unreliable.
+For a fixed reward function and a finite response space, decreasing <d-math>\beta</d-math> puts more weight on high-reward responses within the reference policy’s support. Increasing it moves the optimum toward the reference. Section 6.1 shows how concentrated the policy can become even with a positive KL penalty.</p>
+
+<h3 id="52-the-policy-learns-from-its-own-samples">5.2 The policy learns from its own samples</h3>
+
+<p>Each RL step samples a response $y \sim \pi_\theta(\cdot \mid x)$, scores it with $R(y) = r_\phi(x, y) - \beta \log\frac{\pi_\theta(y\mid x)}{\pi_{\text{ref}}(y\mid x)}$, and raises the probability of $y$ if its score beats the average.
+We cannot backpropagate through sampling discrete tokens, so the VAE’s reparameterization trick does not apply. Instead, the <strong>log-derivative trick</strong>, $\nabla \pi = \pi \nabla \log \pi$, gives the policy gradient:</p>
+
+<d-math block="">
+\nabla_\theta \sum_y \pi_\theta(y\mid x) R(y) = \mathbb{E}_{y\sim\pi_\theta}\big[R(y)\, \nabla_\theta \log\pi_\theta(y\mid x)\big].
+</d-math>
+
+<p>Subtracting a baseline $b$, such as the average reward, from $R(y)$ reduces the variance of this estimate. InstructGPT used PPO <d-cite key="schulman2017proximal"></d-cite>, a stabilized version of the same update.
+What distinguishes this from SFT is the training targets: RLHF learns from the <strong>model’s own samples</strong>, weighted by reward, not from fixed human responses.</p>
+
+<h3 id="53-pushed-too-far-the-policy-hacks-the-reward">5.3 Pushed too far, the policy hacks the reward</h3>
+
+<p>Because the reward model only approximates what people want, a policy that optimizes it hard enough finds outputs the reward model overrates. This is Goodhart’s law, and its symptom is a reward-model score that keeps rising while human ratings fall <d-cite key="gao2023scaling"></d-cite>.</p>
+
+<figure class="l-body">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-20/overoptimization.png" />
+  <figcaption>
+    <strong>Reward over-optimization</strong> (schematic after Gao, Schulman &amp; Hilton, 2023).
+    As the policy moves away from the reference model, the proxy reward (blue) keeps rising while true quality (red) peaks and then falls.
+  </figcaption>
+</figure>
+
+<p>Three remedies help: a larger $\beta$, earlier stopping, and a better or larger reward model.</p>
+
+<h3 id="54-rlhf-made-a-small-model-beat-a-large-one">5.4 RLHF made a small model beat a large one</h3>
+
+<p>InstructGPT applied SFT, then a reward model, then PPO. Human raters preferred the outputs of its <strong>1.3B</strong> RLHF model to those of <strong>175B</strong> GPT-3, a model more than 100 times larger.</p>
+
+<figure class="l-body">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-20/instructgpt-winrate.png" />
+  <figcaption>
+    <strong>Win rates against the 175B SFT model</strong> <d-cite key="ouyang2022training"></d-cite>.
+    The 1.3B PPO models (red arrow) already pass the 50% line; plain GPT stays far below it.
+  </figcaption>
+</figure>
+
+<h3 id="55-human-preferences-do-not-guarantee-truth">5.5 Human preferences do not guarantee truth</h3>
+
+<p>In 2023, John Schulman proposed a two-step fix for hallucinations <d-cite key="schulman2023rlhf"></d-cite>. First, adjust the output distribution so the model is allowed to express uncertainty, challenge a premise, or admit an error; behavior cloning can do this. Second, use RL to learn precisely where the boundary of what the model knows lies. His reward pays most for a confident correct answer, less for a hedged one, nothing for “I don’t know,” and penalizes wrong answers, especially confident ones:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Response</th>
+      <th>Reward</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>confident and correct</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>hedged and correct</td>
+      <td>0.5</td>
+    </tr>
+    <tr>
+      <td>“I don’t know”</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <td>hedged and wrong</td>
+      <td>−2</td>
+    </tr>
+    <tr>
+      <td>confident and wrong</td>
+      <td>−4</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>He noted that this reward is similar to log loss, or a proper scoring rule.<d-footnote>A scoring rule is proper if a model gets the best expected score by reporting how confident it actually is. Under such a rule, sounding more confident than you are does not pay.</d-footnote></p>
+
+<p>InstructGPT’s own evaluations, however, show that RLHF did not reduce hallucinations. Compared with GPT, InstructGPT did improve on TruthfulQA (0.413 vs. 0.224) and on appropriateness. But on hallucinations, where lower is better, SFT alone scored 0.078 and InstructGPT, which adds RLHF, scored 0.172.
+The lecturer’s explanation: users usually cannot tell when a model is wrong, since if they knew the answer they would not ask. A reward built from their preferences can make answers more convincing without making them more <strong>true</strong>.</p>
+
+<hr />
+
+<h2 id="6-dpo-skips-the-reward-model">6. DPO skips the reward model</h2>
+
+<p>RLHF needs two models and an unstable RL loop. DPO <d-cite key="rafailov2023direct"></d-cite> shows that the RLHF objective has a closed-form solution, and that solution lets us train the policy directly on preference pairs with an ordinary <strong>classification loss</strong>.</p>
+
+<h3 id="61-the-language-model-is-secretly-a-reward-model">6.1 The language model is secretly a reward model</h3>
+
+<p>Fix a prompt and write <d-math>J(\pi)=\mathbb E_\pi[r]-\beta\,\mathrm{KL}(\pi\Vert\pi_{\mathrm{ref}})</d-math> with <d-math>\beta&gt;0</d-math>. Work on the support of the reference policy and assume the normalizer <d-math>Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(r(x,y)/\beta)</d-math> is finite. The maximizing policy is</p>
+
+<d-math block="">
+\pi^*(y\mid x) = \frac{1}{Z(x)}\, \pi_{\text{ref}}(y\mid x)\, \exp\!\big(r(x,y)/\beta\big),
+</d-math>
+
+<p>To see why, take logs of the candidate policy. Rearranging gives <d-math>r=\beta\log(\pi^*/\pi_{\mathrm{ref}})+\beta\log Z(x)</d-math>. Substituting into <d-math>J</d-math> and combining log-ratios gives</p>
+
+<d-math block="">
+J(\pi)=\beta\log Z(x)-\beta\,\mathrm{KL}(\pi\Vert\pi^*).
+</d-math>
+
+<p>The first term is constant for this prompt, so maximizing <d-math>J</d-math> sets the KL to zero. The log-odds between two responses are therefore the reference log-odds plus their reward gap divided by <d-math>\beta</d-math>.</p>
+
+<p><strong>Worked example.</strong> Let the reference give two responses equal probability and let their rewards be 1 and 0. The optimum assigns the higher-reward response probability <d-math>\sigma(1/\beta)</d-math>. At <d-math>\beta=1</d-math>, this is about 73.1%. At <d-math>\beta=0.1</d-math>, it is about 99.995%. Multiplying both rewards by 10 at fixed <d-math>\beta</d-math> has the same effect on the optimum as dividing <d-math>\beta</d-math> by 10 at fixed rewards.</p>
+
+<p>Solving for $r$ expresses the reward through a log-ratio of policies:</p>
+
+<d-math block="">
+r(x, y) = \beta \log\frac{\pi^*(y\mid x)}{\pi_{\text{ref}}(y\mid x)} + \beta\log Z(x).
+</d-math>
+
+<p>Bradley–Terry uses only the difference $r(x, y_w) - r(x, y_l)$, so the hard-to-compute $\beta\log Z(x)$ cancels.
+What remains is an implicit reward defined by the policy itself:</p>
+
+<d-math block="">
+\hat r_\theta(x, y) = \beta \log\frac{\pi_\theta(y\mid x)}{\pi_{\text{ref}}(y\mid x)}.
+</d-math>
+
+<h3 id="62-the-dpo-loss-is-bradleyterry-on-the-implicit-reward">6.2 The DPO loss is Bradley–Terry on the implicit reward</h3>
+
+<p>Substituting $\hat r_\theta$ into the reward-model loss gives</p>
+
+<d-math block="">
+\mathcal{L}_{\text{DPO}}(\theta) = -\mathbb{E}_{(x, y_w, y_l)}\left[\log\sigma\!\left(\beta\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\text{ref}}(y_w\mid x)} - \beta\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\text{ref}}(y_l\mid x)}\right)\right].
+</d-math>
+
+<p>It is a classification loss on preference pairs: no reward model, no sampling, and no RL loop.
+The loss rewards a larger chosen-versus-rejected log-ratio margin and puts the most weight on pairs that have a low margin. In the ideal reward-to-policy mapping, increasing <d-math>\beta</d-math> reduces the log-odds shift needed to represent a fixed reward gap. In the fitted DPO loss, it also changes the slope with respect to the margin.
+At initialization, $\pi_\theta = \pi_{\text{ref}}$, both log-ratios are zero, and the loss equals $-\log\sigma(0) = \log 2 \approx 0.693$, a useful sanity check.</p>
+
+<h3 id="63-the-loss-tracks-the-margin-not-either-response">6.3 The loss tracks the margin, not either response</h3>
+
+<p>Because the loss depends only on the <strong>margin</strong> between the two log-ratios, both log-ratios can fall while the loss improves. In that case, probability moves away from both responses toward others, but the rejected response loses probability faster.</p>
+
+<figure class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-20/dpo-curves.png" />
+  <figcaption>
+    <strong>Reading DPO curves.</strong>
+    Left: both log-ratios fall, the rejected one much faster. Right: the margin grows, so the loss falls from log 2.
+  </figcaption>
+</figure>
+
+<h3 id="64-rlhf-can-explore-dpo-is-simpler">6.4 RLHF can explore; DPO is simpler</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th> </th>
+      <th>RLHF (e.g., PPO)</th>
+      <th>DPO</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Reward</td>
+      <td>explicit reward model $r_\phi$</td>
+      <td>implicit: $\beta\log(\pi_\theta/\pi_{\text{ref}})$</td>
+    </tr>
+    <tr>
+      <td>Training data</td>
+      <td>fresh samples from the policy, scored by $r_\phi$</td>
+      <td>a fixed set of preference pairs</td>
+    </tr>
+    <tr>
+      <td>Optimization</td>
+      <td>RL loop with policy gradients</td>
+      <td>one supervised-style loss</td>
+    </tr>
+    <tr>
+      <td>Strength</td>
+      <td>can improve beyond the given pairs</td>
+      <td>simple, stable, cheap</td>
+    </tr>
+    <tr>
+      <td>Weakness</td>
+      <td>unstable, expensive, reward hacking</td>
+      <td>limited to its pairs; can overfit them</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Neither method gives us everything. The ideal signal would let us generate unlimited new data, as RLHF does, and would say exactly whether each answer is right. That signal is a verifiable reward, the topic of the next lecture.</p>
+
+<hr />
+
+<h2 id="7-post-training-in-practice">7. Post-training in practice</h2>
+
+<p>In practice, post-training data comes from two sources. <strong>Models</strong> supply it through distillation or synthetic generation, as in Self-Instruct <d-cite key="wang2023selfinstruct"></d-cite> and UltraChat <d-cite key="ding2023enhancing"></d-cite>. In that pipeline, a teacher model generates tasks and responses, a filter or judge keeps the good ones, and the result goes into SFT or preference training. Reasoning datasets and code generation datasets are other common sources. <strong>People</strong>, especially a model’s own users, supply demonstrations and, more often, preferences.</p>
+
+<p>Whatever its source, the reward signal brings five common failures. <strong>Reward hacking</strong>: the policy learns the reward model’s artifacts. <strong>Preference overfitting</strong>: human preferences are not truth. <strong>Mode collapse</strong>: RLHF reduces response diversity. <strong>Distribution shift</strong>: alignment trained on narrow prompts may not transfer. <strong>Over-confidence</strong>: people prefer confident answers, so RLHF rewards confidence even when the model is uncertain.</p>
+
+<p>Modern LLMs are therefore a <strong>layered pipeline</strong>, not a single algorithm:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>Objective</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Pretraining</td>
+      <td>learn the language distribution</td>
+    </tr>
+    <tr>
+      <td>SFT</td>
+      <td>imitate desired behavior</td>
+    </tr>
+    <tr>
+      <td>Preference learning</td>
+      <td>learn a reward</td>
+    </tr>
+    <tr>
+      <td>RL / DPO</td>
+      <td>optimize responses</td>
+    </tr>
+    <tr>
+      <td>PEFT</td>
+      <td>efficient adaptation</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Pretraining learns the distribution of language, SFT imitates desired behavior, preference learning learns a reward, RL or DPO optimizes for that reward, and PEFT methods such as LoRA adapt the model efficiently. Each stage after pretraining adds what likelihood lacks, so that a fluent model becomes a useful one.</p>
+ </d-article>
+
+      <d-appendix>
+        <d-footnote-list></d-footnote-list>
+        <d-citation-list></d-citation-list>
+      </d-appendix>
+    </div>
+
+    <footer class="site-footer">
+  <div class="wrapper">
+    <h2 class="footer-heading">Introduction to Deep Learning and Generative Models</h2>
+
+    <div class="footer-col-wrapper">
+      <div class="footer-col footer-col-1">
+        <ul class="contact-list">
+          <li class="p-name">Ben Lengerich</li><li>
+            <a class="u-email" href="mailto:lengerich@wisc.edu"
+              >lengerich@wisc.edu</a
+            >
+          </li></ul>
+      </div>
+
+      <div class="footer-col footer-col-2"><ul class="social-media-list"><li>
+    <a
+      href="https://github.com/AdaptInfer"
+      target="_blank"
+      ><i class="fab fa-github"></i>
+      <span class="username">AdaptInfer</span></a
+    >
+  </li></ul>
+</div>
+
+      <div class="footer-col footer-col-3">
+        <p>
+          &copy; Copyright 2026 University of Wisconsin.
+          <br />
+          
+        </p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+  </body>
+
+  <d-bibliography
+    src="/dgm-fall-2026/assets/bibliography/2026-11-17-lecture-20.bib"
+  >
+  </d-bibliography>
+
+  <!-- Load jQuery -->
+<script src="//code.jquery.com/jquery-1.12.4.min.js"></script>
+
+<!-- Load Common JS -->
+<script src="/dgm-fall-2026/assets/js/common.js"></script>
+
+
+<!-- Load KaTeX -->
+<link
+  rel="stylesheet"
+  href="//cdnjs.cloudflare.com/ajax/libs/KaTeX/0.10.1/katex.min.css"
+/>
+<script src="//cdnjs.cloudflare.com/ajax/libs/KaTeX/0.10.1/katex.min.js"></script>
+<script src="/dgm-fall-2026/assets/js/katex.js"></script>
+ 
+<!-- Load Anchor JS -->
+<script src="//cdnjs.cloudflare.com/ajax/libs/anchor-js/3.2.2/anchor.min.js"></script>
+<script>
+  anchors.options.visible = "hover";
+  anchors.add("article h2, article h3, article h4, article h5, article h6");
+</script>
+ 
+<!-- Adjust LaTeX JS -->
+<script src="/dgm-fall-2026/assets/js/latex.js"></script>
+
+
+<!-- Include custom icon fonts -->
+<link
+  rel="stylesheet"
+  href="/dgm-fall-2026/assets/css/fontawesome-all.min.css"
+/>
+<link
+  rel="stylesheet"
+  href="/dgm-fall-2026/assets/css/academicons.min.css"
+/>
+
+<!-- Google Analytics -->
+<script>
+  (function (i, s, o, g, r, a, m) {
+    i["GoogleAnalyticsObject"] = r;
+    ((i[r] =
+      i[r] ||
+      function () {
+        (i[r].q = i[r].q || []).push(arguments);
+      }),
+      (i[r].l = 1 * new Date()));
+    ((a = s.createElement(o)), (m = s.getElementsByTagName(o)[0]));
+    a.async = 1;
+    a.src = g;
+    m.parentNode.insertBefore(a, m);
+  })(
+    window,
+    document,
+    "script",
+    "//www.google-analytics.com/analytics.js",
+    "ga",
+  );
+
+  ga("create", "", "auto");
+  ga("send", "pageview");
+</script>
+
+</html>

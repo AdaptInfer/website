@@ -222,6 +222,61 @@ x_t&amp;=\sqrt{\bar\alpha_t}\,x_0+
   or a measured generation result.</figcaption>
 </figure>
 
+<h3 id="signal-to-noise-ratio-snr">Signal-to-Noise Ratio (SNR)</h3>
+
+<p>The forward diffusion process gradually decreases the amount of signal while increasing the amount of noise. This relationship can be quantified using the signal-to-noise ratio (SNR).</p>
+
+<p>From the closed-form forward equation,</p>
+
+<d-math block="">
+x_t = \sqrt{\bar\alpha_t}x_0
++ \sqrt{1-\bar\alpha_t}\epsilon,
+</d-math>
+
+<p>assuming the clean data have unit variance per coordinate and are independent of the noise, the signal-to-noise ratio is</p>
+
+<d-math block="">
+\mathrm{SNR}(t)
+=\frac{\bar\alpha_t}{1-\bar\alpha_t}.
+</d-math>
+
+<p><strong>Numerical example:</strong></p>
+
+<table>
+  <thead>
+    <tr>
+      <th style="text-align: right">Cumulative alpha</th>
+      <th style="text-align: right">Signal variance</th>
+      <th style="text-align: right">Noise variance</th>
+      <th style="text-align: right">SNR</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="text-align: right">0.9</td>
+      <td style="text-align: right">0.9</td>
+      <td style="text-align: right">0.1</td>
+      <td style="text-align: right">9.0</td>
+    </tr>
+    <tr>
+      <td style="text-align: right">0.5</td>
+      <td style="text-align: right">0.5</td>
+      <td style="text-align: right">0.5</td>
+      <td style="text-align: right">1.0</td>
+    </tr>
+    <tr>
+      <td style="text-align: right">0.1</td>
+      <td style="text-align: right">0.1</td>
+      <td style="text-align: right">0.9</td>
+      <td style="text-align: right">0.111</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>At early timesteps, the SNR is high and most of the original signal is preserved. At later timesteps, the SNR decreases and noise dominates the observation.</p>
+
+<p>This helps explain why the denoising network needs timestep information: different noise levels require different amounts of denoising.</p>
+
 <h2 id="3-the-reverse-process-learn-a-distribution-over-cleaner-images">3. The reverse process: learn a distribution over cleaner images</h2>
 
 <p>Knowing how to add noise does not tell us how to remove it from an unknown image. By Bayes’ rule,</p>
@@ -258,6 +313,90 @@ p_\theta(x_0)=\int p_\theta(x_{0:T})\,dx_1\cdots dx_T.
 <h2 id="4-why-training-reduces-to-predicting-noise">4. Why training reduces to predicting noise</h2>
 
 <p>The lecture’s summary links a variational bound with weighted denoising loss. The following derivation supplies the intermediate steps, using the DDPM parameterization. <d-cite key="ho2020"></d-cite></p>
+
+<h3 id="understanding-actual-vs-predicted-noise">Understanding Actual vs. Predicted Noise</h3>
+
+<p>During training, we deliberately corrupt a clean image using randomly sampled Gaussian noise. Since we sample the noise ourselves, we already know the correct training target.</p>
+
+<ul>
+  <li><strong>Actual noise</strong> (<d-math>\epsilon</d-math>): The sampled Gaussian noise used to construct the noisy image.</li>
+  <li><strong>Predicted noise</strong> (<d-math>\epsilon_\theta(x_t,t)</d-math>): The neural network’s estimate of the noise, given the noisy image and timestep.</li>
+</ul>
+
+<p>For example, suppose a clean image is represented by three pixel values:</p>
+
+<d-math block="">
+x_0=[1,2,3].
+</d-math>
+
+<p>We sample Gaussian noise:</p>
+
+<d-math block="">
+\epsilon=[0.5,-1,0.5].
+</d-math>
+
+<p>Choose a timestep where <d-math>\bar{\alpha}_t=0.64</d-math>. Using the forward equation from Section 2:</p>
+
+<d-math block="">
+\begin{aligned}
+x_t &amp;= \sqrt{\bar{\alpha}_t}x_0+
+\sqrt{1-\bar{\alpha}_t}\epsilon\\
+&amp;=0.8[1,2,3]+0.6[0.5,-1,0.5]\\
+&amp;=[1.1,1.0,2.7].
+\end{aligned}
+</d-math>
+
+<p>The neural network receives the noisy image and timestep, but neither the original image nor the actual sampled noise. Suppose its prediction is:</p>
+
+<d-math block="">
+\epsilon_\theta(x_t,t)=[0.4,-0.8,0.6].
+</d-math>
+
+<table>
+  <thead>
+    <tr>
+      <th>Coordinate</th>
+      <th style="text-align: right">Actual noise</th>
+      <th style="text-align: right">Predicted noise</th>
+      <th style="text-align: right">Squared error</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td style="text-align: right">0.5</td>
+      <td style="text-align: right">0.4</td>
+      <td style="text-align: right">0.01</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td style="text-align: right">-1.0</td>
+      <td style="text-align: right">-0.8</td>
+      <td style="text-align: right">0.04</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td style="text-align: right">0.5</td>
+      <td style="text-align: right">0.6</td>
+      <td style="text-align: right">0.01</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The squared-error loss before timestep weighting is:</p>
+
+<d-math block="">
+\begin{aligned}
+\mathcal L
+&amp;=\|\epsilon-\epsilon_\theta(x_t,t)\|_2^2\\
+&amp;=0.01+0.04+0.01\\
+&amp;=0.06.
+\end{aligned}
+</d-math>
+
+<p>This loss is used to update the network’s parameters through backpropagation.</p>
+
+<p>During generation, the actual noise target is unavailable. The trained network instead uses its noise predictions to construct reverse transitions that gradually generate a realistic image.</p>
 
 <h3 id="a-tractable-training-target">A tractable training target</h3>
 

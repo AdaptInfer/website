@@ -175,9 +175,14 @@ P_\theta(X) = \prod_{i}\prod_{t} P_\theta\left(X_{i,t} \mid X_{i,\lt t}\right),
 
 <p>Here <d-math>i</d-math> indexes training sequences and <d-math>t</d-math> indexes positions. For example, <d-math>P(\text{the sun is shining}) = P(\text{the})\,P(\text{sun}\mid\text{the})\,P(\text{is}\mid\text{the sun})\,P(\text{shining}\mid\text{the sun is})</d-math>. Training maximizes the log-likelihood of observed text. The conditional <d-math>P_\theta(X_{i,t}\mid X_{i,\lt t})</d-math> takes a prefix of any length as input, which is exactly the variable-length problem. The RNN is the first architecture in the course that can represent such a conditional with a fixed number of parameters.</p>
 
-<h2 id="2-three-classic-ways-to-avoid-the-sequence-problem">2. Three Classic Ways to Avoid the Sequence Problem</h2>
+<h2 id="2-three-approaches-to-representing-and-modeling-sequences">2. Three Approaches to Representing and Modeling Sequences</h2>
 
-<p>Before RNNs, the common approaches did not solve the sequence problem; each made a simplifying assumption that removed it.</p>
+<p>Bag-of-words, hidden Markov models, and convolutional networks
+handle sequence structure differently. Bag-of-words discards
+order, HMMs impose conditional independence assumptions, and
+CNNs build representations from local windows. These choices
+affect what dependencies the models can represent; they do not
+all require fixed-length inputs.</p>
 
 <h3 id="21-bag-of-words-discard-the-order">2.1 Bag-of-Words: Discard the Order</h3>
 
@@ -212,9 +217,105 @@ P_\theta(X) = \prod_{i}\prod_{t} P_\theta\left(X_{i,t} \mid X_{i,\lt t}\right),
 
 <p>A hidden Markov model assumes the hidden state at each step depends only on the previous state, and each observation depends only on the current state. The slide’s example has hidden weather (rainy or sunny) that follows a Markov chain, and observed activities (walk, shop, clean) that depend on the weather of that day. The Markov assumption removes the need to look further back. Information from many steps ago survives only if it is encoded in the current discrete state, which requires an exponentially large state space for rich histories.</p>
 
-<h3 id="23-convolutional-networks-assume-a-maximum-length">2.3 Convolutional Networks: Assume a Maximum Length</h3>
+<h3 id="23-convolutional-networks-local-windows-and-variable-length">2.3 Convolutional Networks: Local Windows and Variable Length</h3>
 
-<p>A one-dimensional CNN slides filters over the sequence. It needs inputs of a fixed size, so every sentence is padded to a maximum length. This assumes a reasonably short maximum exists; longer inputs must be truncated, and each output only sees the positions within its receptive field.</p>
+<p>A one-dimensional CNN applies the same learned filters at
+different positions. The convolution itself does not require
+every input sequence to have the same length. Its output length
+changes with the input length.</p>
+
+<p>A fixed-size requirement can arise when the convolution output
+is flattened and passed to a fixed-width fully connected layer.
+Alternatively, global pooling can turn a variable-length feature
+map into a fixed-size representation. Max-over-time pooling is
+one such approach used in sentence classification.</p>
+<d-cite key="kim2014sentence"></d-cite>
+
+<p><strong>Worked shape example.</strong> Consider a convolution with 4 output
+channels, kernel width 3, stride 1, dilation 1, and no padding.
+For an input of length <d-math>T \ge 3</d-math>, the output length is</p>
+
+<d-math block="">
+L_{\mathrm{out}}=T-3+1=T-2.
+</d-math>
+
+<p>Ignoring the batch dimension:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Input length</th>
+      <th>Convolution output shape (channels, length)</th>
+      <th>After global max pooling</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>5</td>
+      <td>4 × 3</td>
+      <td>4 values</td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td>4 × 6</td>
+      <td>4 values</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>For channel c, global max pooling computes</p>
+
+<d-math block="">
+u_c=\max_{1\le t\le L_{\mathrm{out}}} H_{c,t}.
+</d-math>
+
+<p>In both cases, pooling returns four values, so the same classifier
+can process either input length. Each convolution output still
+depends on only three adjacent tokens; global pooling does not
+make that local window larger.</p>
+
+<p><strong>Padding in a batch.</strong> Sequences of different lengths are often
+padded so that they fit into one batch tensor. This is a batching
+choice, not a restriction imposed by convolution.</p>
+
+<p>Treating a sentence like a 1D image, each kernel acts as a sliding filter that can extract some local semantics, such as the phrase “not good”, and multiple such kernels can be stacked with their outputs passed to the next layer. However, the kernel window may not cover a range large enough to contain two words that are semantically related but far apart in the sentence.</p>
+
+<p><strong>Padding and filter windows.</strong> With three padding tokens, the sentence becomes <code class="language-plaintext highlighter-rouge">the sun is shining &lt;pad&gt; &lt;pad&gt; &lt;pad&gt;</code>. A width-three filter with stride one sees <d-math>7-3+1=5</d-math> windows.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Window contents</th>
+      <th>Examples from this sentence</th>
+      <th>Count</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Three words</td>
+      <td><code class="language-plaintext highlighter-rouge">the sun is</code> and <code class="language-plaintext highlighter-rouge">sun is shining</code></td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>Words and padding</td>
+      <td><code class="language-plaintext highlighter-rouge">is shining &lt;pad&gt;</code> and <code class="language-plaintext highlighter-rouge">shining &lt;pad&gt; &lt;pad&gt;</code></td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>Only padding</td>
+      <td><code class="language-plaintext highlighter-rouge">&lt;pad&gt; &lt;pad&gt; &lt;pad&gt;</code></td>
+      <td>1</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Only the first two windows contain three real words.</p>
+
+<p>To match the result for the original, unpadded sentence, pool
+only over the first two windows. The other three contain padding
+and can change the pooled result. Zero padding alone does not
+guarantee zero activations, since the convolution may include
+a bias.</p>
 
 <h2 id="3-word-embeddings-from-words-to-vectors">3. Word Embeddings: From Words to Vectors</h2>
 
@@ -283,7 +384,7 @@ h_3 &amp;= \tanh(0.8\cdot 0.354) = \tanh(0.283) \approx 0.276.
 h_t = \left[\overrightarrow{h}_t\,;\,\overleftarrow{h}_t\right].
 </d-math>
 
-<p>Every output now depends on the whole sequence. In “The movie my friend has not seen is good”, the representation of “seen” can use the words “is good” that come after it. This makes bidirectional RNNs a good fit for <strong>encoding</strong> an input that is fully available: tagging each word, classifying a sentence, or the encoder of a translation model (the attention examples in the next lecture use one). They cannot <strong>generate</strong> text, because when the model produces token <d-math>t</d-math>, the tokens after it have not been written, so the backward RNN has nothing to read.</p>
+<p>Every output now depends on the whole sequence. In “The movie my friend has not seen is good”, the representation of “seen” can use the words “is good” that come after it. Similarly, in “Give me some orange peels” vs. “Give me some orange crayons”, the meaning of “orange” (the fruit or the color) changes based on the word after it. This makes bidirectional RNNs a good fit for <strong>encoding</strong> an input that is fully available: tagging each word, classifying a sentence, or the encoder of a translation model (the attention examples in the next lecture use one). They cannot <strong>generate</strong> text, because when the model produces token <d-math>t</d-math>, the tokens after it have not been written, so the backward RNN has nothing to read.</p>
 
 <h3 id="45-types-of-sequence-tasks">4.5 Types of Sequence Tasks</h3>
 
@@ -554,6 +655,16 @@ W=\begin{pmatrix}1&amp;1\\0&amp;1\end{pmatrix},
 <p>Reference: <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.GRU.html">PyTorch GRU documentation</a>.</p>
 
 <h2 id="8-why-rnns-faded-and-why-recurrence-is-back">8. Why RNNs Faded, and Why Recurrence Is Back</h2>
+
+<p>By around 2020, RNNs had largely disappeared from frontier language modeling as transformers scaled up with more data and compute (such as BERT and GPT from 2018 onward):</p>
+
+<ul>
+  <li><strong>Sequential training:</strong> Computing $h_t$ depends on $h_{t-1}$, so a length-$T$ sequence requires $T$ sequential steps and cannot be parallelized across time on GPUs the way transformers process all $T$ positions at once.</li>
+  <li><strong>Memory bottleneck:</strong> Compressing the entire history into a fixed-size hidden state $h_t$ creates a bottleneck, whereas attention can directly access earlier tokens.</li>
+  <li><strong>Lingering long-range decay:</strong> Even with LSTM gating, gradients over very long contexts still fade (just more slowly than in vanilla RNNs).</li>
+</ul>
+
+<p>Transformers won on training parallelism, trading off higher inference cost as sequence length grows.</p>
 
 <h3 id="81-why-transformers-replaced-rnns">8.1 Why Transformers Replaced RNNs</h3>
 

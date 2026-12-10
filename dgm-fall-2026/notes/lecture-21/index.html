@@ -1,0 +1,718 @@
+<!doctype html>
+<html>
+  <head>
+    <head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="content-language" content="en" />
+  <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+  <title>
+    STAT 453 | Lecture 21: Reasoning Models and RL from Verifiable Rewards
+  </title>
+  <meta name="description" content="STAT 453 - University of Wisconsin-Madison - Fall 2026
+" />
+
+  <link
+    rel="shortcut icon"
+    href="/dgm-fall-2026/assets/img/favicon.ico"
+  />
+
+  <link rel="stylesheet" href="/dgm-fall-2026/assets/css/main.css" />
+  <link
+    rel="canonical"
+    href="/dgm-fall-2026/notes/lecture-21/"
+  />
+
+  
+  <!-- Load Latex JS -->
+  <script src="https://cdn.jsdelivr.net/npm/latex.js@0.11.1/dist/latex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/latex.js@0.11.1/dist/latex.component.js"></script>
+  
+</head>
+
+    <script src="/dgm-fall-2026/assets/js/distillpub/template.v2.js"></script>
+    <script src="/dgm-fall-2026/assets/js/distillpub/transforms.v2.js"></script>
+  </head>
+
+  <d-front-matter>
+    <script type="text/json">
+      {
+            "title": "Lecture 21: Reasoning Models and RL from Verifiable Rewards",
+            "description": "Thinking at test time, replacing the reward model with a checker, GRPO, the DeepSeek-R1 recipe, and the open questions about whether RL creates new reasoning and whether chains of thought are faithful.",
+            "published": "November 19, 2026",
+            "lecturers": [
+              
+              {
+                "lecturer": "Ben Lengerich",
+                "lecturerURL": "https://adaptinfer.org"
+              }
+              
+            ],
+            "authors": [
+              
+              {
+                "author": "Aniruddh Eramangalath"
+              }
+              
+            ],
+            "editors": [
+              
+              {
+                "editor": "Lang Zhou",
+                "editorURL": "https://github.com/lzhou322"
+              }
+              
+            ],
+            "katex": {
+              "delimiters": [
+                {
+                  "left": "$",
+                  "right": "$",
+                  "display": false
+                },
+                {
+                  "left": "$$",
+                  "right": "$$",
+                  "display": true
+                }
+              ]
+            }
+          }
+    </script>
+  </d-front-matter>
+
+  <body>
+    <header class="site-header">
+  <div class="wrapper">
+    <span class="site-title">
+      <a class="page-link" href="https://adaptinfer.org/dgm-fall-2026/"
+        >STAT 453</a
+      >
+    </span>
+
+    <nav class="site-nav">
+      <input type="checkbox" id="nav-trigger" class="nav-trigger" />
+      <label for="nav-trigger">
+        <span class="menu-icon">
+          <svg viewBox="0 0 18 15" width="18px" height="15px">
+            <path
+              fill="#424242"
+              d="M18,1.484c0,0.82-0.665,1.484-1.484,1.484H1.484C0.665,2.969,0,2.304,0,1.484l0,0C0,0.665,0.665,0,1.484,0 h15.031C17.335,0,18,0.665,18,1.484L18,1.484z"
+            />
+            <path
+              fill="#424242"
+              d="M18,7.516C18,8.335,17.335,9,16.516,9H1.484C0.665,9,0,8.335,0,7.516l0,0c0-0.82,0.665-1.484,1.484-1.484 h15.031C17.335,6.031,18,6.696,18,7.516L18,7.516z"
+            />
+            <path
+              fill="#424242"
+              d="M18,13.516C18,14.335,17.335,15,16.516,15H1.484C0.665,15,0,14.335,0,13.516l0,0 c0-0.82,0.665-1.484,1.484-1.484h15.031C17.335,12.031,18,12.696,18,13.516L18,13.516z"
+            />
+          </svg>
+        </span>
+      </label>
+
+      <div class="trigger">
+        <a class="page-link" href="/dgm-fall-2026/logistics/"
+          >logistics</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/lectures/"
+          >lectures</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/notes/">notes</a>
+        <a class="page-link" href="/dgm-fall-2026/calendar/"
+          >calendar</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/homework/"
+          >homework</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/project/">project</a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+
+    <div class="page-content">
+      <d-title>
+        <h1>Lecture 21: Reasoning Models and RL from Verifiable Rewards</h1>
+        <p>Thinking at test time, replacing the reward model with a checker, GRPO, the DeepSeek-R1 recipe, and the open questions about whether RL creates new reasoning and whether chains of thought are faithful.</p>
+      </d-title>
+
+      <d-byline></d-byline>
+
+      <d-article> <p><strong>Scope.</strong> These notes follow Lecture 21, “Reasoning Models and RL from Verifiable Rewards” (November 19, 2026). They build directly on Lecture 20: SFT imitates demonstrations, RLHF maximizes a learned reward minus a KL penalty to a reference policy, and DPO folds the same objective into a classification loss. Today the reward model is replaced by a checker, and the policy’s own reasoning becomes the object being trained.</p>
+
+<h2 id="1-thinking-at-test-time">1. Thinking at test time</h2>
+
+<p>The first shift is conceptual: accuracy can scale with <strong>inference compute</strong>, not just with model size. The main test-time techniques are:</p>
+
+<ul>
+  <li><strong>Chain-of-thought reasoning:</strong> generate intermediate reasoning tokens before the answer.</li>
+  <li><strong>Self-consistency sampling:</strong> sample many answers and take a majority vote.</li>
+  <li><strong>Tool use and search.</strong></li>
+  <li><strong>Verifiers:</strong> sample many answers and keep the best according to a checker.</li>
+</ul>
+
+<h3 id="11-chain-of-thought">1.1 Chain of thought</h3>
+
+<p>Asking the model to generate reasoning tokens before answering improves problem-solving accuracy <d-cite key="wei2022chain"></d-cite>. Why does writing out steps help?</p>
+
+<p>Each generated token receives a fixed amount of computation (one forward pass through $L$ layers), and every new token can read all earlier tokens. Compare answering immediately with writing the work out:</p>
+
+<ul>
+  <li><strong>Answer immediately:</strong> “$23 \times 47 = $” must produce the answer in one forward pass.</li>
+  <li><strong>Write it out:</strong> “$23 \times 47 = 23 \times 40 + 23 \times 7 = 920 + 161 = 1081$” spends one forward pass per token.</li>
+</ul>
+
+<p>The intermediate results live in the text itself, which acts as a <strong>scratchpad</strong>. More tokens therefore means more <em>sequential</em> computation: compute spent at test time rather than at training time.</p>
+
+<h3 id="12-sampling-many-answers-best-of-k-and-majority-vote">1.2 Sampling many answers: best-of-$k$ and majority vote</h3>
+
+<p>Sampling is the second test-time lever, and what you can do with the samples depends on whether you have a checker <d-cite key="cobbe2021training"></d-cite>.</p>
+
+<p><strong>With a checker, keep any correct sample.</strong> For a fixed problem, suppose each draw independently has probability $p$ of passing a perfect checker. The probability that at least one of $k$ samples is correct is</p>
+
+<d-math block="">
+\text{pass@}k = 1 - (1 - p)^k.
+</d-math>
+
+<p>For example, $p = 0.35$ and $k = 8$ gives pass@8 $\approx 0.97$: a mediocre per-sample model becomes highly reliable if correctness can be recognized.</p>
+
+<figure id="pass-at-k" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-21/pass-at-k.png" alt="Curves of pass@k against the number of samples k for per-sample success probabilities 0.10, 0.35, and 0.50, with the point p = 0.35, k = 8 marked at about 0.97." />
+  <figcaption>
+    <strong>Figure 1. Sampling turns a mediocre solver into a reliable one, if answers can be checked.</strong>
+    pass@k $= 1 - (1-p)^k$ grows quickly with the number of samples $k$: a model that solves a problem only 35% of the time per sample has at least one correct sample among 8 with probability about 0.97. Original figure computed for these notes from the formula in the text.
+  </figcaption>
+</figure>
+
+<p><strong>Without a checker, take a majority vote</strong> (“self-consistency”) <d-cite key="wang2022self"></d-cite>. Voting converges to the model’s most likely answer, so it helps only when that answer tends to be right.</p>
+
+<h3 id="13-a-simple-example-of-passk">1.3 A simple example of pass@k</h3>
+
+<p>Suppose a model has a 50% chance of answering a question
+correctly each time. If we independently sample four answers,
+the probability of getting at least one correct answer is</p>
+
+<d-math block="">
+\text{pass@4} = 1 - (1 - 0.5)^4 = 0.9375.
+</d-math>
+
+<p>The success rate increases from 50% to 93.75%.
+However, this only helps us select the correct answer
+if we have a reliable way to check the answers.
+Generating more answers also requires more computation.</p>
+
+<h3 id="13-estimating-passk-over-a-benchmark">1.3 Estimating pass@k over a benchmark</h3>
+
+<p>Apply the formula to each problem’s own success probability <d-math>p_i</d-math> before averaging. Plugging the benchmark’s average pass@1 into the formula can greatly overstate coverage. Consider two equally weighted problems. The model always solves one and never solves the other. The true benchmark pass@8 is 0.5, while applying the single-problem formula to <d-math>p=0.5</d-math> gives <d-math>1-0.5^8=255/256</d-math>.</p>
+
+<p>Suppose we have <d-math>n\geq k</d-math> independent draws for one problem, of which <d-math>c</d-math> pass the checker. Among the <d-math>\binom nk</d-math> subsets of size <d-math>k</d-math>, exactly <d-math>\binom{n-c}{k}</d-math> consist entirely of failures, counting this as zero if there are fewer than <d-math>k</d-math> failures. The HumanEval estimator averages the following quantity over problems <a href="https://arxiv.org/html/2107.03374v2#S2.SS1">Chen et al., 2021, §2.1</a>.</p>
+
+<d-math block="">
+\widehat{\mathrm{pass@}k}=1-\frac{\binom{n-c}{k}}{\binom{n}{k}}.
+</d-math>
+
+<p>For <d-math>n=5,\ c=2,\ k=2</d-math>, three of the ten pairs contain only failures, so the estimate is <d-math>7/10</d-math>. This estimator is unbiased under independent draws because it averages the success indicator over all subsets, and each fixed subset contains <d-math>k</d-math> independent draws before sampling the pool. Here is a small implementation for hand-sized examples.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="kn">from</span> <span class="nn">math</span> <span class="kn">import</span> <span class="n">comb</span>
+
+<span class="k">def</span> <span class="nf">pass_at_k</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">k</span><span class="p">):</span>
+    <span class="s">"""Estimate the chance of at least one pass for one problem."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">k</span> <span class="o">&lt;=</span> <span class="n">n</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">c</span> <span class="o">&lt;=</span> <span class="n">n</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="nb">ValueError</span><span class="p">(</span><span class="s">"Require 1 &lt;= k &lt;= n and 0 &lt;= c &lt;= n"</span><span class="p">)</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="n">comb</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+    <span class="n">failures</span> <span class="o">=</span> <span class="n">comb</span><span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="n">c</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">total</span> <span class="o">-</span> <span class="n">failures</span><span class="p">)</span> <span class="o">/</span> <span class="n">total</span>
+
+<span class="k">assert</span> <span class="n">pass_at_k</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span> <span class="o">==</span> <span class="mf">0.7</span>
+<span class="k">assert</span> <span class="n">pass_at_k</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span> <span class="o">==</span> <span class="mf">0.0</span>
+<span class="k">assert</span> <span class="n">pass_at_k</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span> <span class="o">==</span> <span class="mf">1.0</span>
+</code></pre></div></div>
+
+<p>This is an <strong>oracle selection</strong> metric when the checker is perfect. Majority voting uses answer frequency, while a fallible verifier can select the wrong candidate even if the pool contains a correct one. The benchmark measures what its checker accepts.</p>
+
+<h2 id="2-rl-from-verifiable-rewards-rlvr">2. RL from verifiable rewards (RLVR)</h2>
+
+<h3 id="21-from-rlhf-to-rlvr-swap-in-a-checker">2.1 From RLHF to RLVR: swap in a checker</h3>
+
+<p>RLVR keeps the RLHF objective, maximize reward subject to staying close to the reference policy, but replaces the learned reward model with a program that checks the answer:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Task</th>
+      <th>Checker</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Math with a known answer</td>
+      <td>Compare the final answer</td>
+    </tr>
+    <tr>
+      <td>Code</td>
+      <td>Run the unit tests</td>
+    </tr>
+    <tr>
+      <td>Proofs / logic</td>
+      <td>Proof checker</td>
+    </tr>
+    <tr>
+      <td>Output format</td>
+      <td>Pattern match</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The consequences are substantial:</p>
+
+<ul>
+  <li><strong>No learned reward model to over-optimize.</strong> A programmatic checker removes errors from a learned reward model. It can still reward a wrong answer if its checks are incomplete, as discussed in Section 9.</li>
+  <li><strong>Unlimited labels wherever answers can be checked.</strong> Any domain with a checker supplies training signal at scale.</li>
+  <li><strong>A hard boundary.</strong> A checker cannot grade an essay or a tone of voice; those still need RLHF.</li>
+</ul>
+
+<p>The lecture’s discussion exercise makes the boundary concrete. Which of these can be trained with a verifiable reward: Sudoku, SQL queries, French translation, summarizing a paper, diagnosis from a chest X-ray report, a math proof? For each verifiable one, what exactly does the checker compute, and how could a model collect the reward without doing the task? For the rest, what would you use instead?</p>
+
+<h3 id="22-outcome-rewards-vs-process-rewards">2.2 Outcome rewards vs. process rewards</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th> </th>
+      <th>Outcome reward</th>
+      <th>Process reward</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Grades</td>
+      <td>Only the final answer</td>
+      <td>Every step</td>
+    </tr>
+    <tr>
+      <td>Cost</td>
+      <td>Cheap: a rule or a known answer</td>
+      <td>Needs step labels or a learned step grader</td>
+    </tr>
+    <tr>
+      <td>Feedback</td>
+      <td>Sparse: one bit for a long chain</td>
+      <td>Dense: says where it went wrong</td>
+    </tr>
+    <tr>
+      <td>Failure mode</td>
+      <td>A lucky wrong chain still gets credit</td>
+      <td>A learned grader can be hacked</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Lightman et al. <d-cite key="lightman2023lets"></d-cite> found process supervision beat outcome supervision on MATH, at the cost of 800K step labels. DeepSeek-R1 went the other way: outcome rewards from rules only, specifically to avoid reward hacking. Both choices are defensible; they trade label cost and feedback density against hackability.</p>
+
+<h3 id="23-a-practical-example-of-rlvr">2.3 A practical example of RLVR</h3>
+
+<p>Suppose we train a model to solve Sudoku puzzles.
+Instead of asking humans to rate every answer,
+we can write a program to check whether the solution
+follows all Sudoku rules and keeps the original numbers.</p>
+
+<p>If the solution is correct, the model receives a reward
+of 1. Otherwise, it receives a reward of 0.</p>
+
+<p>However, for tasks such as writing an essay,
+there is no single correct answer. Human feedback
+may be more useful in these situations.</p>
+
+<h2 id="3-grpo-the-group-is-the-baseline">3. GRPO: the group is the baseline</h2>
+
+<p>GRPO (Group Relative Policy Optimization) <d-cite key="shao2024deepseekmath"></d-cite> is the policy-gradient method used to train the models below. Recall from Lecture 20 that a policy gradient needs a baseline $b$ to reduce variance. GRPO’s move is to make the baseline the <strong>average reward of a group of samples</strong> drawn for the same prompt: sample $G$ responses, score each with the checker, and set each sample’s advantage to its reward standardized within the group,</p>
+
+<d-math block="">
+A_i = \frac{r_i - \text{mean}(r_1, \dots, r_G)}{\text{std}(r_1, \dots, r_G)}.
+</d-math>
+
+<p>The examples below use population standard deviation, dividing the squared deviations by <d-math>G</d-math> before taking the square root. With constant rewards, the numerator and denominator are both zero. We define the reward advantages to be zero for those groups. An implementation that adds a small positive constant to the denominator gives the same zero result.</p>
+
+<p>Worked examples with $G = 4$:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Rewards</th>
+      <th>Advantages</th>
+      <th>Reading</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>$1, 0, 0, 1$</td>
+      <td>$+1, -1, -1, +1$</td>
+      <td>Correct samples pushed up, wrong ones down</td>
+    </tr>
+    <tr>
+      <td>$1, 0, 0, 0$</td>
+      <td>$+1.7, -0.6, -0.6, -0.6$</td>
+      <td>The lone success is pushed up hardest</td>
+    </tr>
+    <tr>
+      <td>$1, 1, 1, 1$</td>
+      <td>$0, 0, 0, 0$</td>
+      <td>No signal</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>For the reward term, a positive advantage favors increasing the sampled response’s probability, and a negative advantage favors decreasing it. In outcome-supervised GRPO, the response’s advantage is used for each token. The original objective clips token probability ratios relative to the policy that generated the batch and includes a KL penalty to the reference policy <d-cite key="shao2024deepseekmath"></d-cite>. An equal-reward group contributes zero through the advantage term. If a KL penalty is enabled, its gradient may still contribute.</p>
+
+<figure id="grpo-advantages" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-21/grpo-advantages.png" alt="Three bar charts showing GRPO advantages for groups of four samples with rewards 1,0,0,1 giving advantages +1,-1,-1,+1; rewards 1,0,0,0 giving +1.7,-0.6,-0.6,-0.6; and rewards 1,1,1,1 giving all-zero advantages." />
+  <figcaption>
+    <strong>Figure 2. GRPO advantages for three groups of four samples.</strong>
+    Standardizing rewards within the group pushes correct samples up and incorrect ones down (left), pushes a lone success up hardest (middle), and gives no signal at all when every sample earns the same reward (right). Original figure computed for these notes from the examples in the Lecture 21 slides.
+  </figcaption>
+</figure>
+
+<p>Two practical consequences:</p>
+
+<ul>
+  <li><strong>No value model to train.</strong> PPO needs a value network as large as the policy itself to serve as its baseline; GRPO’s group average replaces it.</li>
+  <li><strong>Difficulty is everything.</strong> Problems that are always solved or never solved give every sample the same accuracy reward. If all other reward components also agree, the group provides zero reward advantage. Training data must be problems of the <em>right difficulty</em> for the current model.</li>
+</ul>
+
+<h3 id="31-a-worked-example-of-grpo">3.1 A worked example of GRPO</h3>
+
+<p>Suppose the model generates four answers to the same
+question and receives rewards of [1, 0, 0, 1].</p>
+
+<p>The mean reward is</p>
+
+<d-math block="">
+\frac{1+0+0+1}{4}=0.5.
+</d-math>
+
+<p>Using the population standard deviation of 0.5,
+the advantages are</p>
+
+<d-math block="">
+A_1=A_4=\frac{1-0.5}{0.5}=1
+</d-math>
+
+<d-math block="">
+A_2=A_3=\frac{0-0.5}{0.5}=-1.
+</d-math>
+
+<p>The model increases the probability of the first
+and fourth answers and decreases the probability
+of the second and third answers.</p>
+
+<p>If all rewards are the same, there is no relative
+advantage, so the reward-based update provides
+no learning signal.</p>
+
+<h2 id="4-deepseek-r1-zero-rl-straight-from-the-base-model">4. DeepSeek-R1-Zero: RL straight from the base model</h2>
+
+<p>DeepSeek-R1-Zero <d-cite key="guo2025deepseekr1"></d-cite> applied GRPO directly to a base model, with <strong>no SFT first</strong>. The setup was minimal:</p>
+
+<ul>
+  <li>A prompt template asking the model to think inside <code class="language-plaintext highlighter-rouge">&lt;think&gt; ... &lt;/think&gt;</code> tags and then give its answer inside <code class="language-plaintext highlighter-rouge">&lt;answer&gt; ... &lt;/answer&gt;</code> tags.</li>
+  <li><strong>Rule-based rewards only:</strong> an accuracy reward (is the final answer right? do the tests pass?) and a format reward (is the reasoning inside the think tags?).</li>
+  <li>No neural reward model, because, in the paper’s words, it “may suffer from reward hacking.”</li>
+</ul>
+
+<p>The results on AIME 2024: pass@1 rose from <strong>15.6%</strong> at the start of RL to <strong>71.0%</strong> at the end, and to <strong>86.7%</strong> with majority voting on top.</p>
+
+<figure id="r1-zero-aime" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-21/r1-zero-aime.png" alt="Bar chart of DeepSeek-R1-Zero on AIME 2024: 15.6 percent pass@1 at the start of RL, 71.0 percent at the end of RL, and 86.7 percent with majority voting." />
+  <figcaption>
+    <strong>Figure 3. DeepSeek-R1-Zero on AIME 2024.</strong>
+    GRPO with rule-based rewards only, applied directly to the base model, raised pass@1 from 15.6% to 71.0%; majority voting over samples reached 86.7%. Data: DeepSeek-AI <d-cite key="guo2025deepseekr1"></d-cite>, as reported in the Lecture 21 slides.
+  </figcaption>
+</figure>
+
+<h3 id="41-what-emerged">4.1 What emerged</h3>
+
+<p>Nobody rewarded length, yet responses grew from hundreds to thousands of tokens over training. Reflection and trying alternative approaches appeared on their own; the paper flags a moment where the model interrupts itself (“Wait, wait. Wait. That’s an aha moment I can flag here. Let’s reevaluate this step-by-step…”) and revises its approach. The training rewards checked accuracy and format. In other words, longer reasoning is more test-time compute, and here it was <em>learned</em> rather than prompted. The side effects were real too: the raw reasoning was hard to read and mixed languages, which the full recipe below exists to fix.</p>
+
+<h2 id="5-deepseek-r1-the-full-recipe">5. DeepSeek-R1: the full recipe</h2>
+
+<p>DeepSeek-R1 <d-cite key="guo2025deepseekr1"></d-cite> is Lecture 20’s stack run twice: <strong>SFT, RL, SFT, RL</strong>.</p>
+
+<figure id="r1-recipe" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-21/r1-recipe.png" alt="The four stages of the DeepSeek-R1 recipe: cold-start SFT, reasoning RL, rejection sampling plus SFT, and RL for all prompts." />
+  <figcaption>
+    <strong>Figure 4. The DeepSeek-R1 training recipe.</strong>
+    SFT, RL, SFT, RL: a small cold-start SFT for readable reasoning, reasoning RL with rule-based rewards, SFT on the model's own rejection-sampled outputs, and a final RL stage that mixes rule-based rewards for reasoning prompts with reward models for everything else. Source: Lecture 21 slides, after DeepSeek-AI <d-cite key="guo2025deepseekr1"></d-cite>.
+  </figcaption>
+</figure>
+
+<ol>
+  <li><strong>Cold-start SFT.</strong> A few thousand readable, long reasoning examples, so training starts from legible chains of thought. This stage fixes R1-Zero’s readability problems.</li>
+  <li><strong>Reasoning RL.</strong> GRPO with rule-based rewards, plus a language-consistency reward to stop the language mixing.</li>
+  <li><strong>Rejection sampling + SFT.</strong> Generate many samples from the RL model, keep the correct ones (rejection sampling), and do SFT on the resulting corpus of roughly 800K examples, now including general data.</li>
+  <li><strong>RL for all prompts.</strong> Rules where answers can be checked (reasoning tasks), reward models where they cannot (helpfulness, harmlessness).</li>
+</ol>
+
+<p>The pattern to remember: verifiable rewards where answers can be checked, human-preference reward models where they can’t.</p>
+
+<h2 id="6-for-small-models-distillation-beats-rl">6. For small models, distillation beats RL</h2>
+
+<p>Running large-scale RL on a small base model is not the best way to make a small reasoning model. On AIME 2024 with Qwen-32B:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Method</th>
+      <th>pass@1</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Large-scale RL on the base model</td>
+      <td>47.0</td>
+    </tr>
+    <tr>
+      <td>SFT on DeepSeek-R1’s reasoning traces</td>
+      <td><strong>72.6</strong></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Distillation here is SFT on a stronger model’s outputs: the big model does the expensive work of discovering reasoning patterns, and small models copy them cheaply. Many open reasoning models are produced exactly this way.</p>
+
+<h2 id="7-o1-a-second-axis-for-scaling">7. o1: a second axis for scaling</h2>
+
+<p>OpenAI’s o1 <d-cite key="openai2024o1"></d-cite> shows the same phenomenon from the product side. Earlier lectures scaled parameters and data; reasoning models scale <strong>tokens spent per question</strong>, along two axes at once: accuracy improves with more RL (train-time compute) and with more thinking (test-time compute). On AIME 2024:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>System</th>
+      <th>Accuracy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>GPT-4o</td>
+      <td>12%</td>
+    </tr>
+    <tr>
+      <td>o1, one sample</td>
+      <td>74%</td>
+    </tr>
+    <tr>
+      <td>o1, vote over 64 samples</td>
+      <td>83%</td>
+    </tr>
+    <tr>
+      <td>o1, rerank 1000 samples</td>
+      <td>93%</td>
+    </tr>
+  </tbody>
+</table>
+
+<figure id="o1-aime" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-21/o1-aime.png" alt="Bar chart of AIME 2024 accuracy: GPT-4o 12 percent, o1 with one sample 74 percent, o1 voting over 64 samples 83 percent, and o1 reranking 1000 samples 93 percent." />
+  <figcaption>
+    <strong>Figure 5. o1 on AIME 2024: accuracy from test-time compute.</strong>
+    A single o1 sample already far exceeds GPT-4o, and spending more samples at test time, voting over 64 or reranking 1000, pushes accuracy to 93%. Data: OpenAI <d-cite key="openai2024o1"></d-cite>, as reported in the Lecture 21 slides.
+  </figcaption>
+</figure>
+
+<p>Test-time scaling is a general recipe for turning compute into accuracy <d-cite key="muennighoff2025s1"></d-cite>, and the last two rows are Section 1’s sampling machinery, best-of-$k$ selection and voting, applied at scale.</p>
+
+<h2 id="8-open-questions">8. Open questions</h2>
+
+<h3 id="81-new-reasoning-or-sharper-sampling">8.1 New reasoning, or sharper sampling?</h3>
+
+<p>Compare an RL-trained model against its base model as the sampling budget $k$ grows. At small $k$ the RL model wins: it picks good reasoning paths more often. At large $k$ the base model catches up and can win: it still <em>covers</em> more problems, because RL has concentrated its probability mass. The reading of this evidence <d-cite key="yue2025does"></d-cite> is that RL mostly <strong>sharpens what the base model could already sample</strong>, rather than creating genuinely new reasoning capability. It remains debated, and longer RL runs may change the picture.</p>
+
+<figure id="sharper-sampling" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-21/sharper-sampling.png" alt="Schematic pass@k curves: the RL-trained model rises faster and wins at small k, while the base model keeps improving and wins at large k because it covers more problems." />
+  <figcaption>
+    <strong>Figure 6. New reasoning, or sharper sampling? (schematic).</strong>
+    The RL model wins at small $k$ because it picks good reasoning paths more often; the base model wins at large $k$ because RL has concentrated its probability mass and it covers fewer distinct problems. Schematic after Yue et al. <d-cite key="yue2025does"></d-cite>, as presented in the Lecture 21 slides; curves are illustrative, not measured data.
+  </figcaption>
+</figure>
+
+<h3 id="82-is-the-chain-of-thought-the-real-reason">8.2 Is the chain of thought the real reason?</h3>
+
+<p>Turpin et al. <d-cite key="turpin2023language"></d-cite> tested faithfulness directly: they biased the few-shot examples so the correct answer was always (A). Models drifted toward answering (A), and their chains of thought <em>justified the new answer without ever mentioning the pattern that caused it</em>, while accuracy fell by up to 36% across 13 reasoning tasks. The lesson: a chain of thought is text the model generates, not a trace of its computation. That matters whenever we read reasoning in order to check or monitor a model.</p>
+
+<p>The lecture’s discussion questions: if a model’s written reasoning isn’t a faithful trace, what is it good for, and should users see it? o1 shows users a summary, DeepSeek-R1 shows the raw reasoning; which would you choose, and why? If we penalize “bad thoughts” during training, what might the model learn to do instead? And is unfaithfulness a fixed law of nature, or an artifact of the current architecture?</p>
+
+<h2 id="9-limits-and-failure-modes">9. Limits and failure modes</h2>
+
+<ul>
+  <li><strong>The checker can be gamed.</strong> Code that special-cases the visible tests passes them without solving the problem.</li>
+  <li><strong>Cost.</strong> Thousands of reasoning tokens per answer, including overthinking easy questions.</li>
+  <li><strong>Coverage.</strong> Only tasks with checkable answers get RLVR; essays and advice still need RLHF.</li>
+  <li><strong>Difficulty.</strong> Groups with constant total reward give no reward advantage (Section 3).</li>
+  <li><strong>Faithfulness.</strong> The written reasoning may not be why the model answered (Section 8.2).</li>
+</ul>
+
+<h2 id="10-summary-the-post-training-stack-updated">10. Summary: the post-training stack, updated</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>Signal</th>
+      <th>What it adds</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Pretraining</td>
+      <td>Next token of raw text</td>
+      <td>A model of language</td>
+    </tr>
+    <tr>
+      <td>SFT / distillation</td>
+      <td>Demonstrations (human or model)</td>
+      <td>Follows instructions; copies reasoning style</td>
+    </tr>
+    <tr>
+      <td>RLHF / DPO</td>
+      <td>Human preferences</td>
+      <td>Helpful, harmless, preferred style</td>
+    </tr>
+    <tr>
+      <td>RLVR</td>
+      <td>A program that checks the answer</td>
+      <td>Longer, more reliable reasoning</td>
+    </tr>
+    <tr>
+      <td>Test-time compute</td>
+      <td>More samples, more thinking tokens</td>
+      <td>Accuracy without new weights</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="11-key-takeaways">11. Key takeaways</h2>
+
+<ul>
+  <li>Reasoning is test-time compute: chain of thought turns one forward pass into many, with the text as a scratchpad, and sampling plus a checker turns a per-sample success rate $p$ into pass@$k = 1 - (1-p)^k$.</li>
+  <li>RLVR swaps RLHF’s learned reward model for a checker. That removes reward-model over-optimization and gives unlimited labels, but only in domains where answers can be verified.</li>
+  <li>GRPO replaces PPO’s value network with the group mean reward as the baseline; advantages are rewards standardized within the group. Groups with constant total rewards contribute zero through the advantage term.</li>
+  <li>DeepSeek-R1-Zero showed long, self-correcting reasoning emerging from rule-based rewards alone (AIME 15.6% to 71.0%); the full R1 recipe is SFT, RL, SFT, RL, and small models are best made by distilling R1’s traces rather than running RL themselves.</li>
+  <li>o1 makes test-time compute a second scaling axis alongside parameters and data.</li>
+  <li>Open questions to carry forward: RL may sharpen sampling rather than create new reasoning, and chains of thought are generated text, not faithful traces, which limits how much monitoring them can be trusted.</li>
+</ul>
+ </d-article>
+
+      <d-appendix>
+        <d-footnote-list></d-footnote-list>
+        <d-citation-list></d-citation-list>
+      </d-appendix>
+    </div>
+
+    <footer class="site-footer">
+  <div class="wrapper">
+    <h2 class="footer-heading">Introduction to Deep Learning and Generative Models</h2>
+
+    <div class="footer-col-wrapper">
+      <div class="footer-col footer-col-1">
+        <ul class="contact-list">
+          <li class="p-name">Ben Lengerich</li><li>
+            <a class="u-email" href="mailto:lengerich@wisc.edu"
+              >lengerich@wisc.edu</a
+            >
+          </li></ul>
+      </div>
+
+      <div class="footer-col footer-col-2"><ul class="social-media-list"><li>
+    <a
+      href="https://github.com/AdaptInfer"
+      target="_blank"
+      ><i class="fab fa-github"></i>
+      <span class="username">AdaptInfer</span></a
+    >
+  </li></ul>
+</div>
+
+      <div class="footer-col footer-col-3">
+        <p>
+          &copy; Copyright 2026 University of Wisconsin.
+          <br />
+          
+        </p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+  </body>
+
+  <d-bibliography
+    src="/dgm-fall-2026/assets/bibliography/2026-11-19-lecture-21.bib"
+  >
+  </d-bibliography>
+
+  <!-- Load jQuery -->
+<script src="//code.jquery.com/jquery-1.12.4.min.js"></script>
+
+<!-- Load Common JS -->
+<script src="/dgm-fall-2026/assets/js/common.js"></script>
+
+
+<!-- Load KaTeX -->
+<link
+  rel="stylesheet"
+  href="//cdnjs.cloudflare.com/ajax/libs/KaTeX/0.10.1/katex.min.css"
+/>
+<script src="//cdnjs.cloudflare.com/ajax/libs/KaTeX/0.10.1/katex.min.js"></script>
+<script src="/dgm-fall-2026/assets/js/katex.js"></script>
+ 
+<!-- Load Anchor JS -->
+<script src="//cdnjs.cloudflare.com/ajax/libs/anchor-js/3.2.2/anchor.min.js"></script>
+<script>
+  anchors.options.visible = "hover";
+  anchors.add("article h2, article h3, article h4, article h5, article h6");
+</script>
+ 
+<!-- Adjust LaTeX JS -->
+<script src="/dgm-fall-2026/assets/js/latex.js"></script>
+
+
+<!-- Include custom icon fonts -->
+<link
+  rel="stylesheet"
+  href="/dgm-fall-2026/assets/css/fontawesome-all.min.css"
+/>
+<link
+  rel="stylesheet"
+  href="/dgm-fall-2026/assets/css/academicons.min.css"
+/>
+
+<!-- Google Analytics -->
+<script>
+  (function (i, s, o, g, r, a, m) {
+    i["GoogleAnalyticsObject"] = r;
+    ((i[r] =
+      i[r] ||
+      function () {
+        (i[r].q = i[r].q || []).push(arguments);
+      }),
+      (i[r].l = 1 * new Date()));
+    ((a = s.createElement(o)), (m = s.getElementsByTagName(o)[0]));
+    a.async = 1;
+    a.src = g;
+    m.parentNode.insertBefore(a, m);
+  })(
+    window,
+    document,
+    "script",
+    "//www.google-analytics.com/analytics.js",
+    "ga",
+  );
+
+  ga("create", "", "auto");
+  ga("send", "pageview");
+</script>
+
+</html>

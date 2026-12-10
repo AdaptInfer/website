@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 340" width="720" height="340" font-family="Georgia, 'Times New Roman', serif">
+  <line x1="90" y1="78.3"  x2="665" y2="78.3"  stroke="#ececec" stroke-width="1"/>
+  <line x1="90" y1="116.7" x2="665" y2="116.7" stroke="#ececec" stroke-width="1"/>
+  <line x1="90" y1="155"   x2="665" y2="155"   stroke="#d8d8d8" stroke-width="1.2"/>
+  <line x1="90" y1="193.3" x2="665" y2="193.3" stroke="#ececec" stroke-width="1"/>
+  <line x1="90" y1="231.7" x2="665" y2="231.7" stroke="#ececec" stroke-width="1"/>
+
+  <line x1="90" y1="40" x2="90" y2="272" stroke="#9a9a9a" stroke-width="1.4"/>
+  <line x1="90" y1="272" x2="665" y2="272" stroke="#9a9a9a" stroke-width="1.4"/>
+
+  <text x="82" y="82"    font-size="12.5" fill="#777" text-anchor="end">10⁴</text>
+  <text x="82" y="120.5" font-size="12.5" fill="#777" text-anchor="end">10²</text>
+  <text x="82" y="159"   font-size="12.5" fill="#555" text-anchor="end">1</text>
+  <text x="82" y="197"   font-size="12.5" fill="#777" text-anchor="end">10⁻²</text>
+  <text x="82" y="235.5" font-size="12.5" fill="#777" text-anchor="end">10⁻⁴</text>
+  <text x="26" y="150" font-size="13.5" fill="#444" transform="rotate(-90 26 150)" text-anchor="middle">activation scale</text>
+
+  <text x="90"  y="291" font-size="12.5" fill="#777" text-anchor="middle">0</text>
+  <text x="232" y="291" font-size="12.5" fill="#777" text-anchor="middle">2</text>
+  <text x="375" y="291" font-size="12.5" fill="#777" text-anchor="middle">4</text>
+  <text x="517" y="291" font-size="12.5" fill="#777" text-anchor="middle">6</text>
+  <text x="660" y="291" font-size="12.5" fill="#777" text-anchor="middle">8</text>
+  <text x="377" y="312" font-size="13.5" fill="#444" text-anchor="middle">layer depth</text>
+
+  <polyline fill="none" stroke="#c2621a" stroke-width="2.4"
+    points="90,155 161,142 232,128 304,115 375,101 446,88 517,74 589,61 660,47"/>
+  <text x="560" y="40" font-size="13.5" fill="#c2621a">σ too large</text>
+
+  <polyline fill="none" stroke="#2e7d52" stroke-width="2.6"
+    points="90,155 161,155 232,155 304,155 375,155 446,155 517,155 589,155 660,155"/>
+  <text x="566" y="149" font-size="13.5" fill="#2e7d52">Xavier / He</text>
+
+  <polyline fill="none" stroke="#2a6ebb" stroke-width="2.4"
+    points="90,155 161,174 232,193 304,212 375,232 446,251 517,270 589,270 660,270"/>
+  <text x="330" y="265" font-size="13.5" fill="#2a6ebb">σ too small</text>
+
+  <text x="90" y="330" font-size="13" fill="#555">Each layer multiplies the variance by n·σ². Only n·σ² ≈ 1 keeps the scale fixed with depth.</text>
+</svg>

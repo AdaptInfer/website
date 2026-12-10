@@ -184,6 +184,16 @@ between 0 and 1 and sum to exactly 1:</p>
 <p>The sigmoid is exactly the <d-math>K = 2</d-math> special case of softmax, so nothing from Lecture 6 is
 being discarded — it is being generalized.</p>
 
+<h3 id="a-numerical-softmax-example">A numerical softmax example</h3>
+
+<p>Suppose the logits are <d-math>(0,\log 2,\log 3)</d-math>. Exponentiating gives (1, 2, 3), so the predicted probabilities are</p>
+
+<d-math block="">
+\hat y=(1/6,2/6,3/6).
+</d-math>
+
+<p>The third class has the largest probability. Subtracting the largest logit from every logit leaves softmax unchanged and helps prevent numerical overflow.</p>
+
 <h3 id="from-likelihood-to-cross-entropy-loss">From Likelihood to Cross-Entropy Loss</h3>
 
 <p><strong>Likelihood.</strong> This measures the probability the model assigned to the correct answer.
@@ -226,6 +236,17 @@ combined with cross-entropy has a simple closed-form gradient, elementwise in <d
 <p>This is the same <d-math>\hat{y} - y</d-math> pattern as the binary case, reached by the same
 derivation strategy: the chain rule through softmax’s own derivative. Section 4 shows
 that this expression is exactly the starting point <d-math>\delta^{(L)}</d-math> of the backward pass.</p>
+
+<h3 id="checking-the-loss-and-gradient-by-hand">Checking the loss and gradient by hand</h3>
+
+<p>Using the probabilities above, suppose the correct class is the second class. The one-hot label is (0, 1, 0), so</p>
+
+<d-math block="">
+L=-\log(1/3)=\log 3\approx1.099,\qquad
+\frac{\partial L}{\partial z}=(1/6,-2/3,1/2).
+</d-math>
+
+<p>The gradient entries sum to zero. A gradient descent step directly on the logits would increase the second logit and decrease the other two.</p>
 
 <h2 id="section-2-multi-layer-perceptron-architecture">Section 2: Multi-layer Perceptron Architecture</h2>
 
@@ -336,6 +357,55 @@ activation produces exactly one straight boundary and misclassifies half the dat
 Swapping the identity for ReLU on the <em>same</em> architecture produces a piecewise-linear
 boundary that bends around the clusters and separates them. The nonlinearity, not the
 depth, is what buys the expressiveness.<d-cite key="lengerich2026"></d-cite></p>
+
+<h3 id="checking-xor-on-all-four-inputs">Checking XOR on all four inputs</h3>
+
+<p>For binary inputs, define two hidden ReLU units and a scalar output:</p>
+
+<d-math block="">
+h_1=\mathrm{ReLU}(x_1+x_2),\quad
+h_2=\mathrm{ReLU}(x_1+x_2-1),\quad
+f=h_1-2h_2.
+</d-math>
+
+<table>
+  <thead>
+    <tr>
+      <th>Input</th>
+      <th>Hidden unit 1</th>
+      <th>Hidden unit 2</th>
+      <th>Output</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>(0, 0)</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <td>(0, 1)</td>
+      <td>1</td>
+      <td>0</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>(1, 0)</td>
+      <td>1</td>
+      <td>0</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>(1, 1)</td>
+      <td>2</td>
+      <td>1</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Using a sigmoid with logit <d-math>f-0.5</d-math> and a classification threshold of 0.5 gives the correct class in every row.</p>
 
 <h3 id="a-selection-of-common-activations">A Selection of Common Activations</h3>
 
@@ -656,6 +726,20 @@ the second hidden unit’s ReLU mask is zero, so its incoming weights and bias a
 zero gradient, and its outgoing weight receives zero gradient because its activation is
 zero.</p>
 
+<h3 id="from-gradients-to-a-parameter-update">From gradients to a parameter update</h3>
+
+<p>For the preceding XOR backward pass, take a gradient descent step with learning rate 0.1. Using the unrounded output gradient of approximately -0.377541, the first output weight and output bias become</p>
+
+<d-math block="">
+w_{1,\mathrm{new}}^{(2)}=1-0.1(-0.377541)\approx1.037754,
+</d-math>
+
+<d-math block="">
+b_{\mathrm{new}}^{(2)}=-0.5-0.1(-0.377541)\approx-0.462246.
+</d-math>
+
+<p>The second output weight stays at -2 because its gradient is zero for this input. The first hidden weight and bias also change according to their gradients. All gradients are computed before updating any parameters.</p>
+
 <h3 id="from-one-example-to-a-mini-batch">From One Example to a Mini-Batch</h3>
 
 <p>The previous formulas use a single example as a column vector. Training code commonly
@@ -813,6 +897,22 @@ both its magnitude and its direction. ReLU therefore does not guarantee stable g
 and tanh does not eliminate vanishing gradients. This motivates the later study of
 initialization and normalization.</p>
 
+<p>ReLU’s zero branch has one more consequence the lecture pointed out. If a unit’s
+pre-activation becomes negative for every input, its local derivative is zero everywhere.
+No gradient reaches its incoming weights, so they never change and the unit cannot recover.
+Such a unit is called a <strong>dead ReLU</strong>. Once a gradient has vanished to zero, gradient
+descent has nothing left to follow.</p>
+
+<p><strong>The central trade-off.</strong> Depth gives more representation capacity per parameter (see
+“Why Deep Instead of Merely Wide?” below), but it also makes the gradient a longer product,
+so training gets harder. The lecture described this tension as one that troubled the field
+for roughly a decade. Models could be made bigger and deeper, but the gradient signal
+vanished or exploded before it reached the early layers. The solution that eventually
+worked was <strong>residual (skip) connections</strong> <d-cite key="he2016deep"></d-cite>. Gradients
+can then skip over layers instead of flowing through every one in a straight line, so a
+network can be both very deep and trainable. The course covers this architecture after the
+midterm.</p>
+
 <h2 id="section-5-practical-considerations-for-training-mlps">Section 5: Practical Considerations for Training MLPs</h2>
 
 <h3 id="reading-training-and-validation-curves">Reading Training and Validation Curves</h3>
@@ -827,6 +927,31 @@ something about the learning rate: oscillation can indicate that it is too high.
 generalization emerges long after the training data have been
 fit.<d-cite key="power2022"></d-cite> This is an example of delayed validation
 improvement, not a guarantee that every stalled model will improve if trained longer.</p>
+
+<p>The lecture added several practical points about reading these curves:</p>
+
+<ul>
+  <li><strong>Why watch curves at all.</strong> With a non-convex loss there is no guarantee that training
+reaches the bottom. There is also no guarantee that the lowest point found is a good
+model. Watching the curves is how we find out what is actually happening.</li>
+  <li><strong>Track loss and accuracy.</strong> They mean different things. The loss can keep falling as
+the model becomes more confident on examples it already gets right, while accuracy stays
+flat. Accuracy can also jump while the loss changes little. Experiment trackers such as
+<a href="https://wandb.ai">Weights &amp; Biases</a> make it easy to log and compare both across runs.</li>
+  <li><strong>Look at the mistakes.</strong> Where possible, have the training loop show some of the
+misclassified examples at the end, next to their labels. If the errors look reasonable
+and improve over time, training is on track. Often this check reveals problems in the
+dataset itself, such as wrong labels.</li>
+  <li><strong>Batch size shapes the curve.</strong> The training loss is averaged over a minibatch. A larger
+batch averages over more examples, so the errors partly cancel and the curve is smoother,
+but each update carries less of the noise that can help exploration. A smaller batch
+gives noisier gradients, and the loss can oscillate from step to step. When comparing
+curves, compare runs with the same batch size. In practice, most people choose the
+largest batch that fits in GPU memory.</li>
+  <li><strong>Lots of trial and error.</strong> The learning rate, its schedule and the initialization all
+change the curves, and finding a good setting is largely empirical. The slide calls this,
+half-jokingly, “grad student descent”: tuning by hand until the curves look right.</li>
+</ul>
 
 <h3 id="parameters-versus-hyperparameters">Parameters versus Hyperparameters</h3>
 
@@ -857,6 +982,18 @@ specify the model or the training procedure and are chosen by the practitioner.<
   </tbody>
 </table>
 
+<p>As a rule of thumb from the lecture: the <strong>optimizer handles the parameters, and you, the
+designer, handle the hyperparameters</strong>. Some optimizers have hyperparameters of their own,
+such as momentum or Adam’s <d-math>\beta</d-math> values.</p>
+
+<p><strong>Why is the random seed on this list?</strong> The slide asks this question. The seed sets the
+weight initialization and the order in which minibatches are drawn. Because the loss is
+non-convex, two runs with different seeds can end up at different solutions. Without a fixed
+seed, you cannot tell whether a run improved because you fixed a bug or simply because of
+a different random draw. Fixing the seed makes runs repeatable, so a change in the result
+can be traced back to the change you made. Once a result looks good, repeat it with a few
+different seeds to check that it is not just luck.</p>
+
 <h3 id="underfitting-overfitting-and-model-capacity">Underfitting, Overfitting, and Model Capacity</h3>
 
 <p>A low training error is not always a positive signal. Limited capacity prevents a good
@@ -865,6 +1002,18 @@ capacity may increase generalization error, which is usually estimated with vali
 error. The result is a gap between fitting observed examples and predicting unseen ones:
 as training error falls, the model improves on data it has seen, but that improvement is
 not guaranteed to transfer.</p>
+
+<p>In statistical terms, what we really care about is the <strong>population error</strong>: the expected
+error on new data drawn from the same distribution. The test error is only an <em>estimate</em> of
+it, computed from a finite sample. Machine learning practice often treats the two as the
+same, but a small test set can give a noisy estimate. A model that fits its training data
+perfectly has not necessarily learned the true data-generating function; it may have fit
+the noise.</p>
+
+<p>This sets up the next lecture. A deep network has far more capacity than the function we
+want to learn needs. <strong>Regularization</strong> keeps that capacity but tells the model that, among
+all the functions that fit the data, we prefer simple ones. Early stopping, which ends
+training when the validation error stops improving, is one example.</p>
 
 <h3 id="a-practical-training-routine">A Practical Training Routine</h3>
 
@@ -898,7 +1047,23 @@ Csáji.<d-cite key="barron1993"></d-cite><d-cite key="csaji2001"></d-cite> But t
 theorems only say that such a network <em>exists</em>; they do not say that the required width
 is practical.</p>
 
-<p>Depth offers a different route: expressing a function as a composition of simpler
+<p>Hornik, Stinchcombe and White showed the same for a broad class of
+activations.<d-cite key="hornik1989"></d-cite> The catch, as the lecture put it, is that
+the theorem does not say how wide the layer must be. It does not claim that four hidden
+units can approximate any function. It says that once you fix how close you want to get,
+some layer that is wide enough will do it. That is still a remarkable property: few model
+classes can approximate any function at all. So why use deep networks? The lecture’s answer
+was <strong>efficiency</strong>.</p>
+
+<p>A simple way to see it: making a network <em>wider</em> adds more functions side by side, roughly</p>
+<d-math>f + g + h</d-math>
+<p>, while making it <em>deeper</em> composes them,</p>
+<d-math>f(g(h(x)))</d-math>
+<p>, and the number of functions a network can represent grows much
+faster with composition than with addition. If two models explain the data equally well,
+we prefer the one with fewer parameters.</p>
+
+<p>Depth therefore offers a different route: expressing a function as a composition of simpler
 transformations. Connected layers reuse intermediate features, so the same expressiveness
 can be reached with fewer parameters, and earlier features become the inputs from which
 later ones are built. That composition also acts as a kind of regularization, since later

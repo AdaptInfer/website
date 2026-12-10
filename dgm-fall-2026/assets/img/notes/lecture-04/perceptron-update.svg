@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" width="720" height="440" font-family="Georgia, 'Times New Roman', serif">
+  <defs>
+    <marker id="ahBlue" markerWidth="10" markerHeight="10" refX="8" refY="3.2" orient="auto">
+      <path d="M0,0 L8,3.2 L0,6.4 z" fill="#2a6ebb"/>
+    </marker>
+    <marker id="ahOrange" markerWidth="10" markerHeight="10" refX="8" refY="3.2" orient="auto">
+      <path d="M0,0 L8,3.2 L0,6.4 z" fill="#c2621a"/>
+    </marker>
+    <marker id="ahGreen" markerWidth="10" markerHeight="10" refX="8" refY="3.2" orient="auto">
+      <path d="M0,0 L8,3.2 L0,6.4 z" fill="#2e7d52"/>
+    </marker>
+  </defs>
+
+  <!-- axes -->
+  <line x1="60" y1="230" x2="690" y2="230" stroke="#d0d0d0" stroke-width="1"/>
+  <line x1="360" y1="30"  x2="360" y2="420" stroke="#d0d0d0" stroke-width="1"/>
+
+  <!-- old decision boundary -->
+  <line x1="293" y1="96" x2="427" y2="364" stroke="#9a9a9a" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="437" y="368" font-size="15" fill="#6f6f6f" font-style="italic">old boundary</text>
+  <text x="437" y="386" font-size="14" fill="#9a9a9a">w · x = 0</text>
+
+  <!-- new decision boundary -->
+  <line x1="221" y1="174" x2="499" y2="286" stroke="#2e7d52" stroke-width="2"/>
+  <text x="505" y="292" font-size="15" fill="#2e7d52" font-style="italic">new boundary</text>
+
+  <!-- old weight vector -->
+  <line x1="360" y1="230" x2="500" y2="160" stroke="#2a6ebb" stroke-width="2.5" marker-end="url(#ahBlue)"/>
+  <text x="506" y="150" font-size="17" fill="#2a6ebb" font-weight="bold">w</text>
+
+  <!-- input vector of the misclassified point -->
+  <line x1="360" y1="230" x2="276" y2="160" stroke="#c2621a" stroke-width="2.5" marker-end="url(#ahOrange)"/>
+  <circle cx="276" cy="160" r="5.5" fill="#c2621a"/>
+  <text x="196" y="146" font-size="17" fill="#c2621a" font-weight="bold">x</text>
+  <text x="120" y="166" font-size="13.5" fill="#c2621a">target y = 1,</text>
+  <text x="120" y="183" font-size="13.5" fill="#c2621a">predicted ŷ = 0</text>
+
+  <!-- parallelogram construction -->
+  <line x1="500" y1="160" x2="416" y2="90" stroke="#bbb" stroke-width="1.3" stroke-dasharray="4 4"/>
+  <line x1="276" y1="160" x2="416" y2="90" stroke="#bbb" stroke-width="1.3" stroke-dasharray="4 4"/>
+
+  <!-- updated weight vector -->
+  <line x1="360" y1="230" x2="416" y2="90" stroke="#2e7d52" stroke-width="2.5" marker-end="url(#ahGreen)"/>
+  <text x="424" y="80" font-size="17" fill="#2e7d52" font-weight="bold">w + x</text>
+
+  <text x="366" y="248" font-size="13" fill="#8a8a8a">0</text>
+
+  <!-- side annotation -->
+  <text x="60" y="400" font-size="14.5" fill="#444">err = y − ŷ = +1,  so  w ← w + x</text>
+  <text x="60" y="420" font-size="14.5" fill="#444">The boundary rotates until x falls on the positive side.</text>
+</svg>
