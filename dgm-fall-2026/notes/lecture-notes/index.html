@@ -68,7 +68,8 @@
             "editors": [
               
               {
-                "editor": "Editor 1"
+                "editor": "Jingchu Tan",
+                "editorURL": "https://github.com/CasperTan0130"
               }
               
             ],
@@ -176,14 +177,14 @@
   <li>Homework: 20%</li>
   <li>Midterm Exam: 20%
     <ul>
-      <li>On 10/20</li>
-      <li>In-Class, Open-note, No calculator/phone</li>
+      <li>On 10/20 (the Lecture 1 slides listed a tentative date of 10/25; the course schedule moved it to 10/20)</li>
+      <li>In-class, open-note; no calculator, phone, or AI</li>
     </ul>
   </li>
   <li>Final Exam: 30%
     <ul>
-      <li>Scheduled 12/12</li>
-      <li>Location TBA, Open-note, No calculator/phone</li>
+      <li>Saturday, 12/12, 5:05–7:05 PM, Bardeen 140 (scheduled by the registrar after Lecture 1, when the location was still TBA)</li>
+      <li>Open-note (printed notes); no calculator, phone, or AI</li>
     </ul>
   </li>
   <li>Final Project: 30%</li>
@@ -195,7 +196,7 @@
           <li>Template here: https://adaptinfer.org/dgm-fall-2026/notes/lecture-notes-template/</li>
         </ul>
       </li>
-      <li>3 x 1% of extra credit for editing a peer’s notes</li>
+      <li>3 x 1% of extra credit for a material improvement to a classmate’s notes, submitted as a GitHub pull request</li>
     </ul>
   </li>
 </ul>
@@ -214,13 +215,13 @@
 <h3 id="homeworksproject">Homeworks/Project</h3>
 <p>Late homework submissions via Canvas will incur a penalty of 10% per day for up to three days, then they will not be accepted.</p>
 
-<p>The project is broken down into parts. The proposal (5%), midway report (5%), presentation (5%), and report (15%). Teams of up to four students are allowed.</p>
+<p>The project is broken down into parts. The proposal (5%), midway report (5%), presentation (5%), and report (15%). Teams of up to four students are allowed (the course webpage asks for teams of 2–4).</p>
 
 <hr />
 
 <h2 id="what-is-machine-learning">What is Machine Learning?</h2>
 
-<p>Machine learning (ML) is a way of creating programs that improve their performance at a task through experience. More formally, a program is considered to learn from experience $E$ with respect to a task $T$ and performance measure $P$ if its performance at task $T$, as measured by $P$, improves with experience $E$.</p>
+<p>Machine learning (ML) is a way of creating programs that improve their performance at a task through experience. More formally, in Mitchell’s definition <d-cite key="mitchell1997machine"></d-cite>, a program is considered to learn from experience $E$ with respect to a task $T$ and performance measure $P$ if its performance at task $T$, as measured by $P$, improves with experience $E$.</p>
 
 <p>This definition can be broken down into three important components:</p>
 
@@ -236,44 +237,49 @@
 
 <p><strong>Figure 1:</strong> Comparison of traditional programming and machine learning.</p>
 
+<h3 id="ai-machine-learning-and-deep-learning">AI, Machine Learning, and Deep Learning</h3>
+
+<p>The three fields are related but not identical. Machine learning is one way to build artificial intelligence, but <strong>not all AI systems involve machine learning</strong>: a chess engine such as Deep Blue plays well because of hand-designed search, not because it learned from data. Deep learning is a subset of machine learning that uses neural networks with many layers. The difference between the two is in where the features come from. Classical machine learning relies on features designed by hand, while a deep network learns its own representations directly from raw inputs such as pixels or characters, in exchange for needing more data and computation <d-cite key="stevens2020deep"></d-cite>.</p>
+
 <h3 id="three-fundamental-questions-in-machine-learning">Three Fundamental Questions in Machine Learning</h3>
 
 <p>When building a machine learning system, there are three fundamental questions to consider:</p>
 
 <ol>
-  <li>
-    <p><strong>Representation:</strong> How should we represent the problem and the information contained in the data?</p>
-
-    <p>In probabilistic form, suppose we have variables $X_1, X_2, \ldots, X_8$. To represent the joint distribution of all eight variables, if each variable is Boolean, there are $2^8 = 256$ possible configurations of the variables. By using the conditional independence relationships between variables, a graphical model can represent the same joint distribution using far fewer parameters.</p>
-  </li>
-  <li>
-    <p><strong>Inference:</strong> Given the representation, what can we conclude or predict about unknown information?</p>
-
-    <p>In probabilistic form, suppose we want to determine the probability of one variable given another:</p>
-
-    <p>$P(X_8 \mid X_1)$</p>
-
-    <p>Using the definition of conditional probability:</p>
-  </li>
+  <li><strong>Representation:</strong> How do we encode our domain knowledge, assumptions, and constraints, and how do we model uncertainty?</li>
+  <li><strong>Inference:</strong> Given the representation, how do we answer queries about unknown quantities, such as $P(X_i \mid D)$?</li>
+  <li><strong>Learning:</strong> How can we use available data or experience to learn the appropriate model? What model is “right” for the data?</li>
 </ol>
 
-<p>$P(X_8 \mid X_1) = \frac{P(X_8, X_1)}{P(X_1)}$</p>
+<p>The slides then restate each question in probabilistic form, using eight variables $X_1, \ldots, X_8$.</p>
 
-<p>If the other variables are unobserved, we can marginalize over them:</p>
+<p><strong>Representation.</strong> We want the joint distribution</p>
 
-<p>$P(X_8 \mid X_1) = \frac{\sum_{X_2,\ldots,X_7} P(X_1,\ldots,X_8)}{P(X_1)}$</p>
+<d-math block="">
+P(X_1, X_2, \ldots, X_8).
+</d-math>
 
-<p>For Boolean variables, this requires summing over $2^6$ configurations of the six unobserved variables. Independence assumptions can simplify this calculation. Graphical models can be useful because they provide an intermediate representation between explicitly representing every possibility and assuming complete independence.</p>
+<p>If every variable is Boolean, the joint distribution has $2^8 = 256$ possible configurations. Storing it as one full table takes $2^8 - 1 = 255$ free parameters, because the probabilities must sum to one.</p>
 
-<ol>
-  <li>
-    <p><strong>Learning:</strong> How can we use available data or experience to learn the appropriate model? What model is “right” for the data?</p>
+<p><strong>Inference.</strong> Suppose we want the probability of one variable given another:</p>
 
-    <p>In probabilistic form,</p>
-  </li>
-</ol>
+<d-math block="">
+P(X_8 \mid X_1) = \frac{P(X_8, X_1)}{P(X_1)}.
+</d-math>
 
-<p>$M = \underset{M \in \mathcal{H}}{\mathrm{argmax}} \; F(D; M)$</p>
+<p>If the other variables are unobserved, we marginalize over them:</p>
+
+<d-math block="">
+P(X_8 \mid X_1) = \frac{\sum_{X_2,\ldots,X_7} P(X_1,\ldots,X_8)}{P(X_1)}.
+</d-math>
+
+<p>For Boolean variables, the sum runs over $2^6 = 64$ configurations of the six unobserved variables. At the opposite extreme, if all of the variables were independent, the answer would simply be $P(X_8 \mid X_1) = P(X_8)$. Graphical models sit between these two extremes.</p>
+
+<p><strong>Learning.</strong> We choose the model with the best score in a hypothesis space:</p>
+
+<d-math block="">
+M = \underset{M \in \mathcal{H}}{\mathrm{argmax}} \; F(D; M),
+</d-math>
 
 <p>where:</p>
 
@@ -284,7 +290,51 @@
   <li>$F(D; M)$ is a function that evaluates how well model $M$ fits or performs on the data.</li>
 </ul>
 
-<p>An important question in learning is how to constrain the hypothesis space $\mathcal{H}$ so that we can efficiently search for a useful model rather than considering every possible model.</p>
+<p>The argmax returns the model, not its score. An important question in learning is how to constrain the hypothesis space $\mathcal{H}$ so that the search for the argmax is efficient, rather than considering every possible model.</p>
+
+<h3 id="an-example-structure-simplifies-representation">An Example: Structure Simplifies Representation</h3>
+
+<p>The lecture’s example is a possible world for cellular signal transduction, in which the eight variables are connected by a graph of dependencies. If the variables satisfy the conditional independences encoded by that graph, the joint distribution factorizes into one small term per variable:</p>
+
+<d-math block="">
+P(X_1,\ldots,X_8) = P(X_1)\,P(X_2)\,P(X_3 \mid X_1)\,P(X_4 \mid X_2)\,P(X_5 \mid X_2)\,P(X_6 \mid X_3, X_4)\,P(X_7 \mid X_6)\,P(X_8 \mid X_5, X_6).
+</d-math>
+
+<p>For Boolean variables, a term with $k$ parents needs one probability for each of the $2^k$ settings of its parents. Adding these up gives</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Term</th>
+      <th>Parents</th>
+      <th>Parameters</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>$P(X_1)$, $P(X_2)$</td>
+      <td>none</td>
+      <td>1 + 1</td>
+    </tr>
+    <tr>
+      <td>$P(X_3 \mid X_1)$, $P(X_4 \mid X_2)$, $P(X_5 \mid X_2)$, $P(X_7 \mid X_6)$</td>
+      <td>one</td>
+      <td>2 + 2 + 2 + 2</td>
+    </tr>
+    <tr>
+      <td>$P(X_6 \mid X_3, X_4)$, $P(X_8 \mid X_5, X_6)$</td>
+      <td>two</td>
+      <td>4 + 4</td>
+    </tr>
+    <tr>
+      <td><strong>Total</strong></td>
+      <td> </td>
+      <td><strong>18</strong></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>So imposing structure reduces the representation from $2^8$ configurations (255 free parameters) to 18 parameters.</p>
 
 <hr />
 
@@ -315,17 +365,17 @@
 
 <p><strong>Task (T):</strong></p>
 <ul>
-  <li>Learn a function (h) that maps X → Y</li>
+  <li>Learn a function $h: \mathcal{X} \to \mathcal{Y}$</li>
 </ul>
 
 <p><strong>Experience (E):</strong></p>
 <ul>
-  <li>Labeled samples containing both X and Y</li>
+  <li>Labeled samples $(\mathbf{x}_i, y_i)$, $i = 1, \ldots, n$, containing both X and Y</li>
 </ul>
 
 <p><strong>Performance (P):</strong></p>
 <ul>
-  <li>A measure of how accurate (h) is</li>
+  <li>A measure of how good $h$ is</li>
 </ul>
 
 <h3 id="2-unsupervised-learning">2. Unsupervised Learning</h3>
@@ -345,12 +395,12 @@
 
 <p><strong>Experience (E):</strong></p>
 <ul>
-  <li>A set of X values with no Y labels</li>
+  <li>Unlabeled samples $\mathbf{x}_i$, $i = 1, \ldots, n$, with no Y labels</li>
 </ul>
 
 <p><strong>Performance (P):</strong></p>
 <ul>
-  <li>Measure of fit</li>
+  <li>A measure of fit or utility</li>
 </ul>
 
 <h3 id="3-reinforcement-learning">3. Reinforcement Learning</h3>
@@ -371,7 +421,7 @@
 
 <p><strong>Task (T):</strong></p>
 <ul>
-  <li>Learn a policy (π) mapping states to actions</li>
+  <li>Learn a policy $\pi: S \to A$ mapping states to actions</li>
 </ul>
 
 <p><strong>Experience (E):</strong></p>
@@ -381,10 +431,19 @@
 
 <p><strong>Performance (P):</strong></p>
 <ul>
-  <li>
-    <h2 id="expected-reward">Expected reward</h2>
-  </li>
+  <li>Expected reward</li>
 </ul>
+
+<h3 id="beyond-the-three-categories">Beyond the Three Categories</h3>
+
+<p>The lecture also introduced two settings that combine ideas from the categories above.</p>
+
+<ul>
+  <li><strong>Semi-supervised learning</strong> is a mix of supervised and unsupervised learning: some training examples have labels and some do not. The unlabeled examples can still change the decision boundary, because they show where the data actually lie.</li>
+  <li><strong>Self-supervised learning</strong> derives the labels directly from the data instead of from human annotation. The slide’s example is context prediction: take a random patch of an image and one of its eight neighbors, and train the model to predict where the neighbor sits relative to the center patch. Predicting the next word of a sentence is another example.</li>
+</ul>
+
+<hr />
 
 <h2 id="the-supervised-learning-workflow">The Supervised Learning Workflow</h2>
 
@@ -412,34 +471,39 @@
 
 <p>Usually organized into:</p>
 <ul>
-  <li>Tables</li>
+  <li>Tables, such as databases, spreadsheets, and CSV files</li>
   <li>Matrices</li>
 </ul>
 
 <h4 id="unstructured-data">Unstructured Data</h4>
 
 <ul>
-  <li>Images</li>
-  <li>Natural Language</li>
+  <li>Images (pixels)</li>
+  <li>Audio signals</li>
+  <li>Natural language (text sentences)</li>
 </ul>
 
 <hr />
 
 <h2 id="necessary-ml-notation-and-jargon">Necessary ML Notation and Jargon</h2>
 <ul>
-  <li><strong>Training model</strong> = fitting a model = parameterizing a model = learning from data</li>
-  <li><strong>Training example</strong> = training record = training instance = training sample</li>
+  <li><strong>Training a model</strong> = fitting a model = parameterizing a model = learning from data</li>
+  <li><strong>Training example</strong> = training record = training instance = training sample
+    <ul>
+      <li>“Sample” can also refer to a whole collection of training examples.</li>
+    </ul>
+  </li>
   <li><strong>Feature</strong> = observation = predictor = variable = independent variable = input = attribute = covariate
     <ul>
       <li>A feature is an individual measurable input that is used by a model to make a prediction.</li>
     </ul>
   </li>
-  <li><strong>Target</strong> = outcome = ground truth = output = response variable = dependent variable
+  <li><strong>Target</strong> = outcome = ground truth = output = response variable = dependent variable = class label (in classification)
     <ul>
       <li>The target is the correct value that the model is trying to predict.</li>
     </ul>
   </li>
-  <li><strong>Output/Prediction</strong> = the valye produced by the model for a given inupt
+  <li><strong>Output/Prediction</strong> = the value produced by the model for a given input
     <ul>
       <li>The <strong>Target</strong> is the correct answer, while the <strong>prediction</strong> is the model’s estimated answer</li>
     </ul>
@@ -452,11 +516,48 @@
 
 <p>The <strong>prediction</strong> is compared with the <strong>target</strong> to evaluate how well the model performed.</p>
 
+<h3 id="more-formal-notation">More Formal Notation</h3>
+
+<p>The training set is a collection of $n$ labeled examples,</p>
+
+<d-math block="">
+D = \left\lbrace \left(\mathbf{x}^{[i]}, y^{[i]}\right) \right\rbrace_{i=1}^{n}.
+</d-math>
+
+<p>The targets come from an unknown function $f(\mathbf{x}) = y$, and the model is a hypothesis $h$ that approximates it, $h(\mathbf{x}) = \hat{y}$. With $m$ features per example,</p>
+
+<ul>
+  <li><strong>classification</strong> uses $h: \mathbb{R}^m \to \mathcal{Y}$ with $\mathcal{Y} = {1, \ldots, k}$, and</li>
+  <li><strong>regression</strong> uses $h: \mathbb{R}^m \to \mathbb{R}$.</li>
+</ul>
+
+<h3 id="data-representation">Data Representation</h3>
+
+<p>For structured data, the examples are stacked into a <strong>design matrix</strong> with one example per row and one feature per column:</p>
+
+<d-math block="">
+\mathbf{X} =
+\begin{bmatrix}
+x_1^{[1]} &amp; x_2^{[1]} &amp; \cdots &amp; x_m^{[1]} \\
+x_1^{[2]} &amp; x_2^{[2]} &amp; \cdots &amp; x_m^{[2]} \\
+\vdots &amp; \vdots &amp; \ddots &amp; \vdots \\
+x_1^{[n]} &amp; x_2^{[n]} &amp; \cdots &amp; x_m^{[n]}
+\end{bmatrix}
+\in \mathbb{R}^{n \times m},
+\qquad
+\mathbf{y} =
+\begin{bmatrix} y^{[1]} \\ y^{[2]} \\ \vdots \\ y^{[n]} \end{bmatrix}.
+</d-math>
+
+<p>The superscript $[i]$ indexes the training example and the subscript $j$ indexes the feature, so $x_j^{[i]}$ is feature $j$ of example $i$.</p>
+
+<p>Unstructured data such as images are stored as higher-order arrays. A batch of images in PyTorch has shape $(N, C, H, W)$: the number of images, the number of color channels, the height, and the width. For example, a batch of 128 grayscale MNIST digits of size $28 \times 28$ has shape <code class="language-plaintext highlighter-rouge">[128, 1, 28, 28]</code>.</p>
+
 <hr />
 
 <h2 id="about-the-practical-aspects-and-tools">About the Practical Aspects and Tools</h2>
 
-<p>The primary tules used throughout this course will be:</p>
+<p>The primary tools used throughout this course will be:</p>
 
 <ul>
   <li>PyTorch</li>
@@ -472,7 +573,15 @@
   <li>Hugging Face</li>
 </ul>
 
-<hr />
+<h3 id="further-reading">Further Reading</h3>
+
+<p>The lecture recommended three resources for this material:</p>
+
+<ul>
+  <li>Sebastian Raschka, <a href="https://sebastianraschka.com/blog/2020/intro-to-dl-ch01.html"><em>Introduction to Machine Learning and Deep Learning</em></a>.</li>
+  <li>STAT 451 (Fall 2020) lecture notes, <a href="https://github.com/rasbt/stat451-machine-learning-fs20/blob/master/L01/01-ml-overview__notes.pdf"><em>Intro to Machine Learning</em></a>.</li>
+  <li><em>Python Machine Learning</em>, 3rd edition, Chapter 1 <d-cite key="raschka2019python"></d-cite>.</li>
+</ul>
  </d-article>
 
       <d-appendix>

@@ -9,7 +9,7 @@
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
 
   <title>
-    STAT 453 | Lecture Notes from Lecture 2
+    STAT 453 | Lecture 02: A Brief History of Deep Learning
   </title>
   <meta name="description" content="STAT 453 - University of Wisconsin-Madison - Fall 2026
 " />
@@ -39,7 +39,7 @@
   <d-front-matter>
     <script type="text/json">
       {
-            "title": "Lecture Notes from Lecture 2",
+            "title": "Lecture 02: A Brief History of Deep Learning",
             "description": "Introduction to Deep Learning and Generative Models",
             "published": "September 8, 2026",
             "lecturers": [
@@ -64,7 +64,7 @@
             "editors": [
               
               {
-                "editor": "Editor 1"
+                "editor": "Shuai Hao"
               }
               
             ],
@@ -139,35 +139,46 @@
 
     <div class="page-content">
       <d-title>
-        <h1>Lecture Notes from Lecture 2</h1>
+        <h1>Lecture 02: A Brief History of Deep Learning</h1>
         <p>Introduction to Deep Learning and Generative Models</p>
       </d-title>
 
       <d-byline></d-byline>
 
-      <d-article> <h2 id="brief-history-of-machine-learning">Brief History of Machine Learning</h2>
+      <d-article> <p><strong>Roadmap.</strong> The lecture had five parts <d-cite key="lengerich2026history"></d-cite>: (1) artificial neurons, (2) multilayer neural networks, (3) deep learning, (4) the hardware and software landscape, and (5) current research trends. As the slides put it, this is a preview of the first half of the course; later lectures return to each topic in detail.</p>
 
-<p>Machine Learning is the process of creating programs that improve their performance on a task through experience. 
-Here is the current timeline of machine learning and neural networks:</p>
+<h2 id="brief-history-of-machine-learning">Brief History of Machine Learning</h2>
+
+<p>Machine Learning is the process of creating programs that improve their performance on a task through experience. More precisely, a program learns from experience <d-math>\mathcal{E}</d-math> with respect to a task <d-math>\mathcal{T}</d-math> and a performance measure <d-math>\mathcal{P}</d-math> if its performance at <d-math>\mathcal{T}</d-math>, as measured by <d-math>\mathcal{P}</d-math>, improves with <d-math>\mathcal{E}</d-math>. In supervised learning the experience is labeled pairs <d-math>\{(x_i, y_i)\}_{i=1}^n</d-math>; in unsupervised learning it is unlabeled samples; in reinforcement learning it is interaction with an environment.</p>
+
+<p>Here is the timeline of machine learning and neural networks shown in the lecture (courtesy of Rich Caruana):</p>
 
 <ul>
   <li><strong>1950s:</strong> Perceptrons</li>
-  <li><strong>1960s:</strong> K-nearest neigbors (KNN)</li>
+  <li><strong>1960s:</strong> K-nearest neighbors (KNN)</li>
   <li><strong>1970s-1980s:</strong> Decision trees</li>
   <li><strong>1980s-1990s:</strong> Neural networks and Bayesian networks</li>
   <li><strong>1990s:</strong> Support vector machines (SVM)</li>
   <li><strong>2000s:</strong> Boosted trees and random forests</li>
   <li><strong>2010s:</strong> Deep neural networks (DNNs)</li>
-  <li><strong>2020s:</strong> Large language models (LLMs)
-The history of neural networks can be thought of as several different periods of increased interest, followed by periods where other machine learning methods became more popular.
-—</li>
+  <li><strong>2020s:</strong> Large language models (LLMs)</li>
 </ul>
+
+<p>The history of neural networks can be thought of as several different periods of increased interest, followed by periods where other machine learning methods became more popular. The slide marks four such “comings” of neural networks, the first with perceptrons in the 1950s and the latest with deep networks and LLMs. The lecture also invited discussion of early optimism in AI, and how it compares with the current AI boom.</p>
+
+<hr />
 
 <h2 id="artificial-neurons">Artificial Neurons</h2>
 <h3 id="mcculloch--pitts-neuron">McCulloch &amp; Pitts Neuron</h3>
 
-<p>In 1943, <strong>Warren McCulloch and Walter Pitts</strong> introduced a mathematical model of a neuron.
+<p>In 1943, <strong>Warren McCulloch and Walter Pitts</strong> introduced a mathematical model of a neuron <d-cite key="mcculloch1943logical"></d-cite>.
 The model used inputs, weights, and a threshold to determine whether the neuron should activate. The weights were limited to $+1$ and $-1$.</p>
+
+<p>Written as a formula, a McCulloch &amp; Pitts neuron with binary inputs <d-math>x_1,\ldots,x_n\in\{0,1\}</d-math>, weights <d-math>w_i\in\{+1,-1\}</d-math> and threshold <d-math>\theta</d-math> outputs</p>
+
+<d-math block="">
+y = \begin{cases} 1, &amp; \sum_{i=1}^{n} w_i x_i \ge \theta,\\ 0, &amp; \text{otherwise.}\end{cases}
+</d-math>
 
 <p>These neurons could represent simple logical operations such as:</p>
 
@@ -176,6 +187,41 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
   <li>OR</li>
   <li>NOT</li>
 </ul>
+
+<p>The choice of weights and threshold decides the operation. Checking all inputs confirms each row of this table:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Gate</th>
+      <th>Weights</th>
+      <th>Threshold <d-math>\theta</d-math></th>
+      <th>Outputs for inputs 00, 01, 10, 11 (or 0, 1)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>AND</td>
+      <td><d-math>w_1=w_2=+1</d-math></td>
+      <td>2</td>
+      <td>0, 0, 0, 1</td>
+    </tr>
+    <tr>
+      <td>OR</td>
+      <td><d-math>w_1=w_2=+1</d-math></td>
+      <td>1</td>
+      <td>0, 1, 1, 1</td>
+    </tr>
+    <tr>
+      <td>NOT</td>
+      <td><d-math>w_1=-1</d-math></td>
+      <td>0</td>
+      <td>1, 0</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>There was no learning algorithm: the weights and threshold were set by hand.</p>
 
 <p>However, a single McCulloch &amp; Pitts neuron could not represent <strong>XOR</strong>.</p>
 
@@ -187,7 +233,7 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
 
 <h2 id="the-perceptron">The Perceptron</h2>
 
-<p>The <strong>perceptron</strong>, developed by Frank Rosenblatt in 1957, generalized the earlier artificial neuron.</p>
+<p>The <strong>perceptron</strong>, developed by Frank Rosenblatt in 1957, generalized the earlier artificial neuron <d-cite key="rosenblatt1957perceptron"></d-cite>.</p>
 
 <p>Unlike the McCulloch &amp; Pitts neuron, a perceptron uses <strong>continuous weights</strong> and an <strong>activation function</strong>.</p>
 
@@ -195,15 +241,36 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
 
 <p>If the classes are <strong>linearly separable</strong>, the perceptron can find a boundary that correctly separates them.</p>
 
-<p>The perceptron learning algorithm updates its weights based on whether the predicted value agrees with the actual value.
-<img src="/dgm-fall-2026/assets/img/perceptron.png" alt="Perceptron architecture" />
+<p>The perceptron learning algorithm updates its weights based on whether the predicted value agrees with the actual value.</p>
+
+<p>Concretely, with real-valued weights <d-math>\mathbf{w}</d-math> and bias <d-math>b</d-math>, the perceptron predicts <d-math>\hat{y} = 1</d-math> if <d-math>\mathbf{w}^\top\mathbf{x} + b &gt; 0</d-math> and <d-math>\hat{y}=0</d-math> otherwise. The decision boundary <d-math>\mathbf{w}^\top\mathbf{x} + b = 0</d-math> is a line in two dimensions and a hyperplane in general. Each training example triggers the update</p>
+
+<d-math block="">
+\mathbf{w} \leftarrow \mathbf{w} + (y-\hat{y})\,\mathbf{x},
+\qquad
+b \leftarrow b + (y-\hat{y}).
+</d-math>
+
+<p>When the prediction is correct, <d-math>y-\hat{y}=0</d-math> and nothing changes. When the model says 0 but the label is 1, the input is added to <d-math>\mathbf{w}</d-math>, which raises <d-math>\mathbf{w}^\top\mathbf{x}</d-math> the next time this input appears; a false 1 subtracts it. For example, starting from <d-math>\mathbf{w}=(0,0)</d-math>, <d-math>b=0</d-math> and the example <d-math>\mathbf{x}=(1,1)</d-math>, <d-math>y=1</d-math>: the score is 0, so <d-math>\hat{y}=0</d-math>, the error is <d-math>+1</d-math>, and the update gives <d-math>\mathbf{w}=(1,1)</d-math>, <d-math>b=1</d-math>. Only the sign of the error matters, which is what the slide calls a “scale-invariant update based on sign-matching of predicted vs actual value”. Lecture 4 covers the algorithm and its convergence in detail.</p>
+
+<p><img src="/dgm-fall-2026/assets/img/perceptron.png" alt="Perceptron architecture" />
 <strong>Figure 2:</strong> Perceptron architecture</p>
+
+<p><strong>A cautionary tale.</strong> The lecture told a well-known story about an early perceptron trained to tell photographs with camouflaged tanks from photographs without them. It reached perfect accuracy, but the two sets of photographs had been developed differently, and the model had only learned to measure overall brightness. Whether the story happened exactly as told is debated, but the failure it describes is real and still common: a model can solve the training task through a shortcut that has nothing to do with the intended concept <d-cite key="geirhos2020shortcut"></d-cite>.</p>
+
+<p>The lecture drew a practical rule from the story: when a model comes back with 100% accuracy on a task that should be hard, the first suspect is the data, not the model. Most often the learning algorithm really did find a signal, but the signal is <strong>leakage</strong> or an artifact of how the data were collected (here, how the film was developed). An unexpectedly perfect result calls for more checking, not celebration.</p>
+
+<h3 id="optimism-vs-pessimism">Optimism vs. pessimism</h3>
+
+<p>Rosenblatt formed a company around the perceptron, built it in hardware, and won government and military contracts. He was also very optimistic in public. In 1958 the <em>New York Times</em> reported the Navy’s expectation that the perceptron was “the embryo of an electronic computer” that would one day walk, talk, see, write, reproduce itself and be conscious of its existence <d-cite key="nyt1958navy"></d-cite>. The claim was far ahead of what a single-layer perceptron could do, and the XOR result below showed why. Still, the lecture noted some foresight in it: networks of perceptron-like units are the basis of today’s large models, which do show some of those abilities.</p>
+
+<p>The slide on early optimism in AI ended with a discussion question for the class: <em>what do you think about the current AI gold rush?</em> The history in this lecture is a reminder to judge such claims against what the models can actually be shown to do.</p>
 
 <hr />
 
 <h2 id="the-xor-problem">The XOR Problem</h2>
 
-<p>A major limitation of a single perceptron is that it cannot represent the <strong>XOR</strong> logical operation.</p>
+<p>A major limitation of a single perceptron is that it cannot represent the <strong>XOR</strong> logical operation <d-cite key="minsky1969perceptrons"></d-cite>.</p>
 
 <p>For XOR:</p>
 
@@ -216,6 +283,17 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
 
 <p>The problem is that there is no single linear decision boundary that separates these two classes.</p>
 
+<p><strong>Proof.</strong> The slides give a short argument. Suppose a single unit with weights <d-math>w_1, w_2</d-math>, bias <d-math>b</d-math>, a monotone increasing activation <d-math>\sigma</d-math> and a threshold could compute XOR. Because <d-math>\sigma</d-math> is monotone, comparing <d-math>\sigma(z)</d-math> with the threshold is the same as comparing <d-math>z</d-math> with some fixed number <d-math>t</d-math>. The four inputs then require</p>
+
+<d-math block="">
+\begin{aligned}
+(0,0)\mapsto 0:&amp;\quad b \lt t, &amp;\qquad (1,0)\mapsto 1:&amp;\quad w_1 + b \ge t,\\
+(1,1)\mapsto 0:&amp;\quad w_1 + w_2 + b \lt t, &amp;\qquad (0,1)\mapsto 1:&amp;\quad w_2 + b \ge t.
+\end{aligned}
+</d-math>
+
+<p>Adding the two right-hand conditions gives <d-math>w_1 + w_2 + 2b \ge 2t</d-math>. Adding the two left-hand conditions gives <d-math>w_1 + w_2 + 2b \lt 2t</d-math>. Both cannot hold, so no choice of weights works. (The slide’s version drops the bias and the <d-math>(0,0)</d-math> case; Equations 1 and 2 there contradict Equation 3 in the same way.) The left panel of Figure 3 shows the geometry: any line that puts both red points on one side also puts at least one blue point there.</p>
+
 <p>Therefore, a single perceptron cannot solve XOR.</p>
 
 <p>This limitation helped motivate the development of <strong>multilayer neural networks</strong>, which can represent more complicated relationships.</p>
@@ -227,24 +305,94 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
 
 <p>The idea is to <strong>stack neuron models on top of each other</strong> so that the network can learn more complicated representations of the input. A single perceptron can only find a linear decision boundary, so it cannot solve problems such as <strong>XOR</strong>. However, multiple perceptrons can be combined to create the multiple decision boundaries needed for XOR.</p>
 
+<p>The slides describe these networks as “combined logistic models”: each hidden unit is itself a simple linear classifier, and the next layer combines their outputs. Two hidden units and threshold activations <d-math>\mathbb{1}[z\ge 0]</d-math> are enough for XOR:</p>
+
+<d-math block="">
+h_1 = \mathbb{1}[x_1 + x_2 - 0.5 \ge 0]\ \ (\text{OR}),
+\qquad
+h_2 = \mathbb{1}[x_1 + x_2 - 1.5 \ge 0]\ \ (\text{AND}),
+\qquad
+y = \mathbb{1}[h_1 - h_2 - 0.5 \ge 0].
+</d-math>
+
+<table>
+  <thead>
+    <tr>
+      <th><d-math>x_1, x_2</d-math></th>
+      <th><d-math>h_1</d-math> (OR)</th>
+      <th><d-math>h_2</d-math> (AND)</th>
+      <th><d-math>y</d-math></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>0, 0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <td>0, 1</td>
+      <td>1</td>
+      <td>0</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>1, 0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>1, 1</td>
+      <td>1</td>
+      <td>1</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The output is “OR but not AND”, which is exactly XOR. Each hidden unit draws one line; the output unit keeps the band between the two lines (Figure 3, right). The hidden layer has turned a problem that is not linearly separable in <d-math>(x_1, x_2)</d-math> into one that is linearly separable in <d-math>(h_1, h_2)</d-math>.</p>
+
+<p><strong>Which solution?</strong> The two-line solution is not the only one. The same data can be separated by a curved boundary, or by two lines placed differently, and a multilayer network is flexible enough to represent any of them. Which solution a trained model ends up with is not decided by the data alone; it is a question of <strong>architecture, training procedure and regularization</strong>. The lecture called this the practice of deep learning: we usually prefer the simpler solution, and our design choices are how we encourage the model to find it. Lecture 9 (regularization) returns to this idea.</p>
+
+<figure id="xor-two-lines">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-02/xor-two-lines.png" alt="Left: the four XOR points with three candidate lines, none separating the classes. Right: two parallel lines x1+x2=0.5 and x1+x2=1.5 bound a shaded band that contains exactly the two class-1 points." style="width:100%;height:auto;" />
+  <figcaption><strong>Figure 3.</strong> Left: no single line separates the XOR classes (circles <d-math>y=1</d-math>, squares <d-math>y=0</d-math>). Right: the two hidden units above each draw one line, and the output unit keeps the band between them. Original figure made for these notes.</figcaption>
+</figure>
+
 <p>The layers between the input and output are called <strong>hidden layers</strong> because their values are not directly observed in the training data.
 <img src="/dgm-fall-2026/assets/img/multilayerPerceptrons.png" alt="Multilayer neural network" /></p>
 
-<p><strong>Figure 3:</strong> Example of a multilayer neural network.</p>
+<p><strong>Figure 4:</strong> Example of a multilayer neural network.</p>
 
 <hr />
 
 <h2 id="backpropagation">Backpropagation</h2>
-<p>A challenge with multilayer networks is that there are no direct target values for the hidden nodes. The network therefore needs a way to determine how much each parameter contributed to the final error.</p>
+<p>A better representation is of little use if it cannot be learned. In the XOR example above the weights were chosen by hand, and this is why stacking perceptrons attracted little interest for years: there was no learning algorithm for the stack. The challenge is that there are no direct target values for the hidden nodes. The lecture called this, in many ways, <em>the</em> fundamental question of deep learning: when a model has hidden values we never observe, how do we fit its parameters so that it estimates those hidden values well, and predicts the output well from them? The network needs a way to determine how much each parameter contributed to the final error.</p>
 
-<p><strong>Backpropagation</strong> provides this method. Neural networks can be represented as <strong>computation graphs</strong>, and the <strong>chain rule</strong> can be used to work backward through the graph and calculate gradients for the different parameters.</p>
+<p><strong>Backpropagation</strong> provides this method. Neural networks can be represented as <strong>computation graphs</strong>, and the <strong>chain rule</strong> can be used to work backward through the graph and calculate gradients for the different parameters. For a composition <d-math>f(x) = f_3(f_2(f_1(x)))</d-math>,</p>
+
+<d-math block="">
+\frac{df}{dx} = \frac{df_3}{df_2}\cdot\frac{df_2}{df_1}\cdot\frac{df_1}{dx},
+</d-math>
+
+<p>and computing these factors from the output backward lets every intermediate derivative be reused rather than recomputed. Backpropagation was formulated independently several times; Rumelhart, Hinton and Williams (1986) showed that it works in practice for learning useful hidden representations <d-cite key="rumelhart1986learning"></d-cite>. One practical requirement follows: the threshold step <d-math>\mathbb{1}[z \ge 0]</d-math> has zero derivative almost everywhere, so trainable networks use smooth activations such as the sigmoid, or piecewise-linear ones such as ReLU.</p>
 
 <p>These gradients are then used to update the network’s parameters during training, allowing the network to learn the appropriate weights needed to represent more complicated functions such as <strong>XOR</strong>.</p>
+
+<h3 id="backpropagation-more-than-just-gradient-descent">Backpropagation: more than just gradient descent?</h3>
+
+<p>Mathematically, backpropagation is just the chain rule plus gradient descent. It may seem surprising that it took decades to be widely used. One reason the lecture gave is that people had to be looking in exactly the right place: applying calculus to an architecture that nobody had yet seen work.</p>
+
+<p>Making it work in practice also needed <strong>engineering</strong>, not only calculus. One example from the lecture is initialization. If every weight starts at the same value, all hidden units in a layer compute the same function and receive the same gradient. The chain rule then has no way to tell their contributions apart, so they stay identical after every update. Training only works if this symmetry is broken, for example by random initialization (Lectures 7 and 10).</p>
+
+<p>So what made backpropagation popular was that it <em>worked</em>, more than that it was a deep mathematical innovation. Once multilayer networks could be trained, a series of engineering questions followed: how deep the networks can go, how to keep them from overfitting, and how large they should be. The slides give two examples of where this led: <strong>dropout</strong> (Lecture 9) and today’s heavily <strong>over-parameterized models</strong>.</p>
 
 <hr />
 <h2 id="deep-learning">Deep Learning</h2>
 
-<p>Deep learning refers to using neural networks with multiple layers to learn increasingly complex representations of data.</p>
+<p>Deep learning refers to using neural networks with multiple layers to learn increasingly complex representations of data. LeCun, Bengio and Hinton describe deep learning as a form of representation learning: methods that discover from raw data the representations needed for a task, organized in multiple levels <d-cite key="lecun2015deep"></d-cite>.</p>
 
 <p>The main idea is that different layers can learn different levels of representation. Earlier layers can learn simpler patterns, while later layers can combine those patterns into more complex features.</p>
 
@@ -256,9 +404,9 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
 
 <ul>
   <li><strong>Neurons:</strong> Perform computations using inputs, weights, and an activation function.</li>
-  <li><strong>Layers:</strong> Groups of neurons that process information at different stages of the network.</li>
-  <li><strong>Activation functions:</strong> Introduce nonlinearity, allowing neural networks to learn relationships that cannot be represented by a simple linear model.</li>
-  <li><strong>Loss functions:</strong> Measure how far the model’s predictions are from the desired output.</li>
+  <li><strong>Layers:</strong> Groups of neurons that process information at different stages of the network. The lecture lists fully-connected, convolutional and pooling, recurrent, residual (ResNet) and Transformer layers.</li>
+  <li><strong>Activation functions:</strong> Introduce nonlinearity, allowing neural networks to learn relationships that cannot be represented by a simple linear model. Examples are linear, ReLU, sigmoid and tanh.</li>
+  <li><strong>Loss functions:</strong> Measure how far the model’s predictions are from the desired output, for example cross-entropy and mean squared error.</li>
   <li><strong>Backpropagation:</strong> Calculates gradients of the loss with respect to the model’s parameters.</li>
   <li><strong>Optimization:</strong> Uses these gradients to update the parameters and improve the model.</li>
 </ul>
@@ -269,7 +417,7 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
 
 <p>One important idea in deep learning is that neural networks can learn <strong>hierarchical representations</strong>.</p>
 
-<p>For example, when working with an image, earlier layers might learn simple patterns such as edges. Later layers can combine these patterns to recognize shapes, and even later layers can combine those shapes into more complex objects.</p>
+<p>For example, when working with an image, earlier layers might learn simple patterns such as edges. Later layers can combine these patterns to recognize shapes, and even later layers can combine those shapes into more complex objects. The slide’s hierarchy for vision is pixels, edges, textons, parts, objects and scenes. For language it is words, parts of speech, sentences and stories.</p>
 
 <p>This allows the network to learn useful features automatically from the data.</p>
 
@@ -283,17 +431,58 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
 
 <p>Some important datasets include:</p>
 
-<ul>
-  <li><strong>MNIST:</strong> A dataset of handwritten digits.</li>
-  <li><strong>CIFAR:</strong> Image datasets commonly used for image classification.</li>
-  <li><strong>ImageNet:</strong> A much larger image dataset that became an important benchmark for computer vision.</li>
-</ul>
+<table>
+  <thead>
+    <tr>
+      <th>Dataset</th>
+      <th>Year</th>
+      <th>Size</th>
+      <th>Classes</th>
+      <th>Input size</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>MNIST</strong> <d-cite key="lecun1998gradient"></d-cite></td>
+      <td>1998</td>
+      <td>60,000 training examples</td>
+      <td>10 handwritten digits</td>
+      <td>28 × 28 × 1</td>
+    </tr>
+    <tr>
+      <td><strong>CIFAR-10 / CIFAR-100</strong> <d-cite key="krizhevsky2009learning"></d-cite></td>
+      <td>2009</td>
+      <td>60,000 examples</td>
+      <td>10 or 100</td>
+      <td>32 × 32 × 3</td>
+    </tr>
+    <tr>
+      <td><strong>ImageNet</strong> <d-cite key="deng2009imagenet"></d-cite></td>
+      <td>about 2010</td>
+      <td>about 14 million images</td>
+      <td>over 20,000 categories (1,000 in the yearly challenge)</td>
+      <td>full resolution</td>
+    </tr>
+  </tbody>
+</table>
 
 <p>These datasets made it possible to compare different machine learning approaches and measure improvements in performance.</p>
 
+<p><strong>Benchmarks saturate.</strong> The lecture showed how state-of-the-art error rates on these datasets fell over time and then leveled off:</p>
+
+<ul>
+  <li><strong>MNIST:</strong> after the original proposal and a few major advances, error is now under about 1%. A model should get nearly perfect accuracy, so MNIST no longer tells models apart. Getting the very last examples right does not make a model better, because every dataset contains some labeling errors.</li>
+  <li><strong>CIFAR-10/100:</strong> larger color images and more classes made them harder than MNIST, but they too are close to saturated. At that point, a further gain may say more about the dataset’s problems than about a better model.</li>
+  <li><strong>ImageNet:</strong> it was assembled from web images by a largely automated process, so it contains more label errors than the smaller, hand-curated datasets.</li>
+</ul>
+
+<p>Studies of popular test sets have since confirmed that label errors are common, and that they can change which model ranks first <d-cite key="northcutt2021pervasive"></d-cite>. The lecture’s summary was that deep learning’s progress has been driven by data sets, scaling models up and training them on more data, but every data set has its limits. Beating a benchmark is a good signal only while the benchmark itself still measures what we care about.</p>
+
 <h3 id="alexnet">AlexNet</h3>
 
-<p>A major breakthrough came with <strong>AlexNet</strong>, which achieved a large improvement on the ImageNet image-classification benchmark.</p>
+<p>A major breakthrough came with <strong>AlexNet</strong>, which achieved a large improvement on the ImageNet image-classification benchmark <d-cite key="krizhevsky2012imagenet"></d-cite>.</p>
+
+<p>In the 2012 ImageNet challenge, AlexNet reached a top-5 error of 15.4%, while the second-best entry had 26.2%, a gap of more than 10 percentage points. (Top-5 error counts a prediction as wrong only if the correct label is not among the model’s five most likely classes.) Today’s models reach roughly 3% top-5 error on ImageNet.</p>
 
 <p>AlexNet demonstrated that deep neural networks could perform extremely well when combined with large datasets and powerful hardware.</p>
 
@@ -303,6 +492,8 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
 <h2 id="the-dl-hardware--software-landscape">The DL Hardware &amp; Software Landscape</h2>
 
 <h3 id="hardware">Hardware</h3>
+
+<p>Neural networks spend most of their time multiplying matrices, so hardware that does many multiply-adds in parallel matters.</p>
 
 <h4 id="cpu">CPU</h4>
 <ul>
@@ -337,6 +528,8 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
   <li>Electricity</li>
   <li>Gas turbines and turbine manufacturing</li>
 </ul>
+
+<p>The slide’s point is that AI compute is no longer only a chip problem. It now affects power grids, capital markets, trade policy and national strategy. The examples it gives include 36–52 week lead times for GPUs, advanced packaging and high-bandwidth memory sold out through 2026, and a median wait of about five years to connect new gigawatt-scale loads to the US grid.</p>
 
 <h2 id="current-research-trends">Current Research Trends</h2>
 
@@ -374,15 +567,52 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
   <li>Reinforcement learning for alignment</li>
 </ul>
 
+<p>The parameter numbers refer to the largest model of each period<d-footnote>GPT-1 itself had about 117 million parameters; 1.5 billion is the largest GPT-2 (2019). OpenAI did not publish GPT-4's parameter count, so the "&gt;1T" figure is an estimate rather than a published number (see Lecture 19).</d-footnote>. Lecture 19 returns to these models in detail.</p>
+
 <h3 id="compute-optimal-scaling">Compute-Optimal Scaling</h3>
 
 <ul>
-  <li>Compute-optimal training balances model parameters and training tokens</li>
+  <li>Kaplan et al. (2020) studied scaling laws: how loss improves as parameter count grows <d-cite key="kaplan2020scaling"></d-cite></li>
+  <li>Compute-optimal training balances model parameters and training tokens: Hoffmann et al. (2022), “Chinchilla” <d-cite key="hoffmann2022training"></d-cite></li>
+  <li>Training compute grows with the product of parameters and tokens</li>
   <li>Most pre-2022 LLMs were undertrained relative to their parameter count</li>
-  <li>Growing focus on data quality, curation, and synthetic data</li>
+  <li>Growing focus on data quality, curation (e.g., FineWeb, Dolma, RedPajama), and synthetic data (synthetic textbooks, distillation datasets)</li>
 </ul>
 
 <p><strong>Takeaway:</strong> “Bigger” alone is no longer the story. What and how much data matters as much as model size.</p>
+
+<h3 id="alignment-from-rlhf-to-dpo-and-rlvr">Alignment: From RLHF to DPO and RLVR</h3>
+
+<p>A pretrained language model predicts text; alignment methods make it follow instructions and behave as people intend. The lecture traced three steps:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Year</th>
+      <th>Method</th>
+      <th>Idea</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2022</td>
+      <td>RLHF <d-cite key="ouyang2022training"></d-cite></td>
+      <td>Learn a reward model from human preference comparisons, then optimize the model against it with reinforcement learning (PPO). Effective, but complex and unstable to train.</td>
+    </tr>
+    <tr>
+      <td>2023</td>
+      <td>DPO <d-cite key="rafailov2023direct"></d-cite></td>
+      <td>Rewrite the RLHF objective as a classification loss directly on preference pairs: no separate reward model, no RL loop.</td>
+    </tr>
+    <tr>
+      <td>2024–2025</td>
+      <td>RLVR</td>
+      <td>Replace learned rewards with programmatic verifiers: unit tests for code, symbolic solvers for math, proof checkers for logic. This is how reasoning models such as OpenAI’s o1 and DeepSeek-R1 are trained.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The pattern is that each step removed a source of noisy supervision: human raters, then preference pairs, then objective verifiers. The course covers these methods in Lectures 20 and 21. The slide also noted how fast the field moves: in Fall 2025, “verifiable rewards” was listed as an open research direction, and one year later it is a standard training method. The current focus is scaling <strong>test-time compute</strong>: chain-of-thought, self-consistency sampling, tool use and tree search, which improve a model’s answers by spending more computation when it answers rather than only during training.</p>
 
 <h3 id="open-directions">Open Directions</h3>
 
@@ -392,11 +622,24 @@ The model used inputs, weights, and a threshold to determine whether the neuron 
   <li>Large-scale reinforcement learning</li>
   <li>Model uncertainty and hallucinations</li>
   <li>Model editing and interpretability</li>
+  <li>Model synthesis, connections and communication</li>
+  <li>Post-training: reward hacking</li>
   <li>Agentic systems / tool use</li>
   <li>Compute-optimal scaling</li>
-  <li>Efficient inference</li>
-  <li>Mechanistic interpretability</li>
+  <li>Calibrated inference</li>
+  <li>Efficient inference (distillation, quantization, speculative decoding)</li>
+  <li>Mechanistic interpretability (sparse autoencoders, circuit-level analysis)</li>
   <li>World models</li>
+</ul>
+
+<h2 id="key-takeaways">Key Takeaways</h2>
+
+<ul>
+  <li>McCulloch &amp; Pitts neurons compute logic gates with fixed <d-math>\pm 1</d-math> weights and a threshold; perceptrons add real-valued weights and a learning rule, <d-math>\mathbf{w} \leftarrow \mathbf{w} + (y-\hat{y})\mathbf{x}</d-math>.</li>
+  <li>A single linear threshold unit cannot compute XOR: the four required inequalities contradict each other. One hidden layer with two units (OR and AND) solves it.</li>
+  <li>Backpropagation, the chain rule applied backward through a computation graph, is what made multilayer networks trainable.</li>
+  <li>Deep learning took off in the 2010s when large benchmarks, GPUs and better training methods came together; AlexNet’s 2012 ImageNet result (15.4% vs 26.2% top-5 error) is the usual turning point.</li>
+  <li>Today’s frontier is shaped by scale (parameters and data balanced for compute), alignment (RLHF, DPO, RLVR), and test-time compute.</li>
 </ul>
  </d-article>
 

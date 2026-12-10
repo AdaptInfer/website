@@ -59,6 +59,10 @@
             ],
             "editors": [
               
+              {
+                "editor": "Shuai Hao"
+              }
+              
             ],
             "katex": {
               "delimiters": [
@@ -169,6 +173,35 @@
 
 <p>One example discussed in the slides is “strawberry.” If it is represented by one token, the model receives one token ID rather than separate inputs for all its letters. This helps explain why generating a word and counting the letters inside it are different tasks.</p>
 
+<h3 id="a-small-bpe-example">A small BPE example</h3>
+
+<p>As an extra example, suppose our toy corpus contains the words “low”, “low”, and “lower”. Start with characters and count adjacent pairs within each word. The pairs (l, o) and (o, w) each occur three times. If we break the tie by choosing (l, o), the first merge produces:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Before</th>
+      <th>After</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>l o w</td>
+      <td>lo w</td>
+    </tr>
+    <tr>
+      <td>l o w</td>
+      <td>lo w</td>
+    </tr>
+    <tr>
+      <td>l o w e r</td>
+      <td>lo w e r</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The pair (lo, w) now occurs three times, so the next merge creates the token “low”. This is a simplified example without word-boundary markers. The actual tokenizer learns its merge rules from a much larger corpus.</p>
+
 <h2 id="slide-5">Slide 5</h2>
 
 <p>GPT-2 keeps the same general approach but increases the model size, context length, and amount of training data. Its largest version has about 1.5 billion parameters and trains on WebText, a collection of internet text.</p>
@@ -188,6 +221,80 @@
 <p>For example, we could show “happy → positive” and “terrible → negative,” then ask it to label “wonderful.” The examples communicate the task without requiring another round of training.</p>
 
 <p>The model’s weights do not change while it answers. It is using the information in its current context. We return to this idea in slide 40.</p>
+
+<h2 id="where-the-parameter-counts-come-from-slides-36">Where the parameter counts come from (slides 3–6)</h2>
+
+<p>The slides give each model’s number of layers <d-math>L</d-math>, embedding dimension <d-math>d</d-math>, vocabulary size <d-math>V</d-math> and context length. Those four numbers are enough to recover the headline parameter counts.</p>
+
+<p>One GPT block has two parts:</p>
+
+<ul>
+  <li><strong>Attention:</strong> the query, key, value and output projections are each <d-math>d \times d</d-math>, so <d-math>4d^2</d-math> weights plus <d-math>4d</d-math> biases. The number of heads does not matter: the heads split the same <d-math>d</d-math> dimensions among themselves.</li>
+  <li><strong>Feedforward network:</strong> <d-math>d \to 4d \to d</d-math>, so <d-math>4d^2 + 4d^2 = 8d^2</d-math> weights plus <d-math>4d + d = 5d</d-math> biases.</li>
+</ul>
+
+<p>Adding the two LayerNorms (a scale and a shift per dimension, <d-math>2 \times 2d</d-math>) gives</p>
+
+<d-math block="">
+\text{params per block} = 12d^2 + 13d.
+</d-math>
+
+<p>The rest of the model is the token embedding table (<d-math>Vd</d-math>; with weight tying the output layer reuses it), the learned position embeddings (<d-math>n_{\text{ctx}}\,d</d-math>) and, from GPT-2 on, a final LayerNorm (<d-math>2d</d-math>). For GPT-2 small (<d-math>L=12</d-math>, <d-math>d=768</d-math>, <d-math>V=50{,}257</d-math>, context 1,024):</p>
+
+<d-math block="">
+12\,(12 \cdot 768^2 + 13 \cdot 768) + 2 \cdot 768 + 50{,}257 \cdot 768 + 1{,}024 \cdot 768 = 124{,}439{,}808,
+</d-math>
+
+<p>which is the “124M” model on the nanoGPT slide. The same formula gives the other models:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th><d-math>L \times d</d-math></th>
+      <th><d-math>V</d-math></th>
+      <th>Context</th>
+      <th>Total parameters</th>
+      <th>Share in blocks (<d-math>12Ld^2</d-math>)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>GPT-1</td>
+      <td>12 × 768</td>
+      <td>40,478</td>
+      <td>512</td>
+      <td>116.5M (no final LayerNorm)</td>
+      <td>73%</td>
+    </tr>
+    <tr>
+      <td>GPT-2 small</td>
+      <td>12 × 768</td>
+      <td>50,257</td>
+      <td>1,024</td>
+      <td>124.4M</td>
+      <td>68%</td>
+    </tr>
+    <tr>
+      <td>GPT-2 XL</td>
+      <td>48 × 1,600</td>
+      <td>50,257</td>
+      <td>1,024</td>
+      <td>1.558B</td>
+      <td>95%</td>
+    </tr>
+    <tr>
+      <td>GPT-3</td>
+      <td>96 × 12,288</td>
+      <td>50,257</td>
+      <td>2,048</td>
+      <td>174.6B</td>
+      <td>99.6%</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The totals match the published 117M, 1.5B and 175B. They also match exactly the parameter counts of the corresponding Hugging Face model configurations, which we checked in code. Two things stand out. First, for large models <d-math>N \approx 12Ld^2</d-math>: the embeddings are a rounding error, so doubling the width roughly quadruples the parameters while doubling the depth only doubles them. Second, for small models the embedding table is a big share of the total. Without weight tying, a separate output layer would add another <d-math>Vd</d-math>: 31M parameters for GPT-1, 27% more.</p>
 
 <h2 id="slide-7">Slide 7</h2>
 
@@ -221,19 +328,25 @@
 
 <p>The probabilistic version of Mixture of Experts is:</p>
 
-\[P(Y \mid X) = \sum_m g_m(X)P_m(Y \mid X).\]
+<d-math block="">
+P(Y \mid X) = \sum_m g_m(X)P_m(Y \mid X).
+</d-math>
 
 <p>Here, $X$ is the input and $Y$ is the output we want to predict. Each expert produces a prediction $P_m(Y \mid X)$, and the gate assigns it a weight $g_m(X)$.</p>
 
 <p>The weights are nonnegative and add up to one:</p>
 
-\[g_m(X) \geq 0,
+<d-math block="">
+g_m(X) \geq 0,
 \qquad
-\sum_m g_m(X) = 1.\]
+\sum_m g_m(X) = 1.
+</d-math>
 
 <p>For example, suppose two experts assign probabilities of 0.8 and 0.4 to an outcome. If their weights are 0.75 and 0.25, the combined probability is:</p>
 
-\[0.75(0.8) + 0.25(0.4) = 0.7.\]
+<d-math block="">
+0.75(0.8) + 0.25(0.4) = 0.7.
+</d-math>
 
 <p>The useful part is that the weights depend on the input. The model can rely more heavily on one expert for one input and another expert for a different input.</p>
 
@@ -257,13 +370,17 @@
 
 <p>For equally weighted experts, the average prediction is:</p>
 
-\[\bar{f}(x) = \frac{1}{M}\sum_{m=1}^{M}f_m(x).\]
+<d-math block="">
+\bar{f}(x) = \frac{1}{M}\sum_{m=1}^{M}f_m(x).
+</d-math>
 
 <p>Here, M is the number of experts, and each expert contributes equally to the average.</p>
 
 <p>The average individual squared error can be written as:</p>
 
-\[\frac{1}{M}\sum_{m=1}^{M}(y-f_m(x))^2 = (y-\bar{f}(x))^2 + \frac{1}{M}\sum_{m=1}^{M}(f_m(x)-\bar{f}(x))^2.\]
+<d-math block="">
+\frac{1}{M}\sum_{m=1}^{M}(y-f_m(x))^2 = (y-\bar{f}(x))^2 + \frac{1}{M}\sum_{m=1}^{M}(f_m(x)-\bar{f}(x))^2.
+</d-math>
 
 <p>In words, average individual error equals the combined prediction’s error plus the disagreement between experts.</p>
 
@@ -285,6 +402,18 @@
 
 <p>So MoE gives us a way to increase capacity efficiently, but simply adding more experts does not guarantee a better model.</p>
 
+<h3 id="a-top-k-routing-example">A top-k routing example</h3>
+
+<p>Suppose a router assigns four experts scores of 0.1, 0.5, 0.3, and 0.1, and we use top-2 routing. Experts 2 and 3 are selected. If we normalize their selected weights, the weights become 0.5/0.8 = 0.625 and 0.3/0.8 = 0.375.</p>
+
+<p>For a toy layer with scalar expert outputs of 4 and 8, the combined output is</p>
+
+<d-math block="">
+0.625(4)+0.375(8)=5.5.
+</d-math>
+
+<p>Real expert outputs are vectors, and routing and normalization details vary by architecture. The main idea is that only the selected experts need to process this token.</p>
+
 <h2 id="slides-2022">Slides 20–22</h2>
 
 <p>Connection between the original Transformer and GPT. The original Transformer has an encoder and a decoder. GPT uses a decoder-only structure with causal attention. This means that when predicting a token, it can use the preceding tokens but cannot look ahead at future ones.</p>
@@ -301,7 +430,9 @@
 
 <p>For a sequence of tokens, the probability is:</p>
 
-\[P_{\theta}(x_1,\ldots,x_T) = \prod_{t=1}^{T}P_{\theta}(x_t \mid x_1,\ldots,x_{t-1}).\]
+<d-math block="">
+P_{\theta}(x_1,\ldots,x_T) = \prod_{t=1}^{T}P_{\theta}(x_t \mid x_1,\ldots,x_{t-1}).
+</d-math>
 
 <p>Here, T is the sequence length, and θ represents the model’s parameters. Each token is predicted using all the tokens before it.</p>
 
@@ -311,9 +442,21 @@
 
 <p>Equivalently, we minimize average negative log-likelihood:</p>
 
-\[L = -\frac{1}{T}\sum_{t=1}^{T}\log P_{\theta}(x_t \mid x_1,\ldots,x_{t-1}).\]
+<d-math block="">
+L = -\frac{1}{T}\sum_{t=1}^{T}\log P_{\theta}(x_t \mid x_1,\ldots,x_{t-1}).
+</d-math>
 
 <p>This is the next-token cross-entropy loss. If the model gives the correct token a low probability, the penalty is large. If it gives the correct token a high probability, the penalty is smaller.</p>
+
+<h3 id="why-cross-entropy-is-the-same-training-objective">Why cross-entropy is the same training objective</h3>
+
+<p>At one prediction position, let $q_j$ be the target distribution and $p_j$ be the model’s predicted probability for vocabulary token $j$. Cross-entropy is</p>
+
+<d-math block="">
+H(q,p)=-\sum_{j=1}^{V}q_j\log p_j.
+</d-math>
+
+<p>For next-token prediction, the target is one-hot: $q_j=1$ for the observed token and zero otherwise. The sum therefore reduces to the negative log-probability of the observed token. Averaging over prediction positions gives the negative log-likelihood above. Minimizing this loss is equivalent to maximizing the likelihood of the training sequence.</p>
 
 <h2 id="slide-25">Slide 25</h2>
 
@@ -333,11 +476,15 @@
 
 <p>When the average loss uses natural logarithms:</p>
 
-\[\mathrm{PPL} = e^L.\]
+<d-math block="">
+\mathrm{PPL} = e^L.
+</d-math>
 
 <p>When the loss is measured in bits:</p>
 
-\[\mathrm{PPL} = 2^{L_{\mathrm{bits}}}.\]
+<d-math block="">
+\mathrm{PPL} = 2^{L_{\mathrm{bits}}}.
+</d-math>
 
 <p>We can roughly interpret perplexity as the effective number of equally likely choices per token. Lower perplexity means better prediction of the observed text.</p>
 
@@ -345,9 +492,21 @@
 
 <p>The perplexity is therefore:</p>
 
-\[\mathrm{PPL} = 2^2 = 4.\]
+<d-math block="">
+\mathrm{PPL} = 2^2 = 4.
+</d-math>
 
 <p>The slide also notes that when training uses only one or a few passes over a very large dataset, training and test loss can be close. This describes a training regime, not a guarantee that language models cannot overfit.</p>
+
+<h3 id="perplexity-with-unequal-token-probabilities">Perplexity with unequal token probabilities</h3>
+
+<p>As another example, suppose the model assigns the three observed tokens probabilities 0.5, 0.25, and 0.125. The total negative log-likelihood in bits is $1+2+3=6$, and the average is 2 bits per token. Therefore,</p>
+
+<d-math block="">
+\mathrm{PPL}=(0.5\cdot0.25\cdot0.125)^{-1/3}=4.
+</d-math>
+
+<p>Notice that perplexity is the inverse geometric mean of the observed-token probabilities, not the inverse arithmetic mean. A uniform prediction over a vocabulary of size $V$ has perplexity $V$. When comparing models, use the same evaluation text and tokenization; different tokenizers can make per-token perplexities hard to compare directly.</p>
 
 <h2 id="slides-2627">Slides 26–27</h2>
 
@@ -395,13 +554,17 @@
 
 <p>A simplified relationship is:</p>
 
-\[L \propto C^{-\alpha},\]
+<d-math block="">
+L \propto C^{-\alpha},
+</d-math>
 
 <p>where $L$ is loss, $C$ is compute, and $\alpha$ is positive.</p>
 
 <p>Taking logarithms gives:</p>
 
-\[\log L = \text{constant} - \alpha \log C.\]
+<d-math block="">
+\log L = \text{constant} - \alpha \log C.
+</d-math>
 
 <p>This explains why a power-law relationship looks approximately straight on a log-log graph.</p>
 
@@ -435,7 +598,9 @@
 
 <p>The lecture gives:</p>
 
-\[C \approx 6ND.\]
+<d-math block="">
+C \approx 6ND.
+</d-math>
 
 <p>Here, $C$ is total training compute in floating-point operations, $N$ is the parameter count, and $D$ is the number of training tokens processed.</p>
 
@@ -445,12 +610,18 @@
 
 <p>For GPT-3, this gives:</p>
 
-\[C \approx 6(175 \times 10^9)(300 \times 10^9)
-= 3.15 \times 10^{23}\ \mathrm{FLOPs}.\]
+<d-math block="">
+C \approx 6(175 \times 10^9)(300 \times 10^9)
+= 3.15 \times 10^{23}\ \mathrm{FLOPs}.
+</d-math>
 
 <p>For sparse MoE, the lecture uses active parameters because every expert does not run for every token.</p>
 
 <p>The formula is an estimate. Attention costs, routing, communication, and hardware efficiency can affect the actual cost.</p>
+
+<h3 id="where-the-6-comes-from">Where the 6 comes from</h3>
+
+<p>In the forward pass, each weight is used once per token in a multiply and an add, which is 2 FLOPs per parameter per token. The backward pass costs about twice the forward pass, because for every layer it computes two things: the gradient with respect to the layer’s input (to keep backpropagating) and the gradient with respect to its weights (to update them). That is another 4 FLOPs per parameter per token, for a total of <d-math>2 + 4 = 6</d-math> <d-cite key="kaplan2020scaling"></d-cite>. The estimate leaves out the attention-score computation <d-math>QK^\top</d-math>, which has no parameters; it is small when the context length is short compared with the model width. It also explains why inference is cheaper per token than training: generating a token only needs the forward pass, about <d-math>2N</d-math> FLOPs.</p>
 
 <h2 id="slide-36">Slide 36</h2>
 
@@ -460,25 +631,74 @@
 
 <p>The lecture gives this approximate loss model:</p>
 
-\[L(N,D) = E + \frac{A}{N^\alpha} + \frac{B}{D^\beta}.\]
+<d-math block="">
+L(N,D) = E + \frac{A}{N^\alpha} + \frac{B}{D^\beta}.
+</d-math>
 
 <p>The term $E$ is a baseline in the fitted model. The second term represents the effect of limited model size, and the third represents the effect of limited training data.</p>
 
 <p>Increasing $N$ reduces the second term. Increasing $D$ reduces the third. But both use compute, so we minimize the loss subject to:</p>
 
-\[6ND = C.\]
+<d-math block="">
+6ND = C.
+</d-math>
 
 <p>The approximate result is that model size and training tokens should both grow roughly with the square root of compute. If compute doubles, each increases by about $\sqrt{2}$.</p>
 
 <p>A memorable guideline is:</p>
 
-\[D \approx 20N.\]
+<d-math block="">
+D \approx 20N.
+</d-math>
 
 <p>This means around 20 training tokens per parameter. For 70 billion parameters, that gives about 1.4 trillion training tokens.</p>
 
 <p>Chinchilla showed that a smaller model trained on more tokens could outperform a much larger model under a comparable compute budget.</p>
 
 <p>The 20-to-1 ratio is an empirical guideline for this training goal. It is not a rule that every model must follow.</p>
+
+<h3 id="deriving-the-square-root-rule">Deriving the square-root rule</h3>
+
+<p>The square-root result follows from the loss model with a little calculus. Substitute the constraint <d-math>D = C/(6N)</d-math> into the two terms that depend on the allocation:</p>
+
+<d-math block="">
+f(N) = \frac{A}{N^{\alpha}} + B\left(\frac{6N}{C}\right)^{\beta}.
+</d-math>
+
+<p>The first term falls as <d-math>N</d-math> grows and the second rises (a bigger model leaves fewer tokens). Setting <d-math>f'(N) = 0</d-math>:</p>
+
+<d-math block="">
+\alpha A\,N^{-\alpha-1} = \beta B \left(\frac{6}{C}\right)^{\beta} N^{\beta-1}
+\quad\Longrightarrow\quad
+N_{\text{opt}} \propto C^{\frac{\beta}{\alpha+\beta}},
+\qquad
+D_{\text{opt}} = \frac{C}{6N_{\text{opt}}} \propto C^{\frac{\alpha}{\alpha+\beta}}.
+</d-math>
+
+<p>The two exponents always add up to 1, because <d-math>N</d-math> and <d-math>D</d-math> have to share the budget <d-math>C</d-math>. Hoffmann et al. fit <d-math>\alpha \approx 0.34</d-math> and <d-math>\beta \approx 0.28</d-math> <d-cite key="hoffmann2022training"></d-cite>, which gives</p>
+
+<d-math block="">
+N_{\text{opt}} \propto C^{0.45}, \qquad D_{\text{opt}} \propto C^{0.55},
+</d-math>
+
+<p>both close to the <d-math>C^{1/2}</d-math> on the slide. When the two terms shrink at similar rates (<d-math>\alpha \approx \beta</d-math>), compute should be split evenly between model size and data on a log scale. The exponents are the robust part of the result. The exact tokens-per-parameter ratio depends on how the curve is fitted, and the paper’s three estimation methods give somewhat different answers; 20:1 is what Chinchilla itself used.</p>
+
+<p><strong>Worked example: GPT-3’s budget, spent the Chinchilla way.</strong> GPT-3 used <d-math>C \approx 3.15 \times 10^{23}</d-math> FLOPs on 175B parameters and 300B tokens, about 1.7 tokens per parameter. With <d-math>D = 20N</d-math>, the constraint becomes <d-math>6 \cdot 20 \cdot N^2 = C</d-math>, so</p>
+
+<d-math block="">
+N = \sqrt{\frac{3.15 \times 10^{23}}{120}} \approx 5.1 \times 10^{10},
+\qquad
+D = 20N \approx 1.0 \times 10^{12}.
+</d-math>
+
+<p>The same compute would train a 51B-parameter model on about 1 trillion tokens: a model 3.4 times smaller, trained on 3.4 times more data. Chinchilla made this comparison directly. It used about <d-math>6 \cdot 70 \times 10^9 \cdot 1.4 \times 10^{12} \approx 5.9 \times 10^{23}</d-math> FLOPs, close to the <d-math>5.0 \times 10^{23}</d-math> of the 280B-parameter Gopher trained on 300B tokens, and it outperformed Gopher.</p>
+
+<p>Figure 1 places these models, and two newer ones from the slides, on a tokens-versus-parameters plot. Models below the blue line spent their compute mostly on parameters; models above it, discussed under slide 37, deliberately train smaller models on more tokens because they will be cheaper to serve.</p>
+
+<figure id="tokens-vs-params">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-19/tokens-vs-params.png" alt="Log-log plot of training tokens against parameters. A blue line marks D = 20N. GPT-3 (1.7 tokens per parameter) and Gopher (1.1) lie well below it, Chinchilla (20) lies on it, and Llama 3.1 405B (39) and DeepSeek-V3 with 37B active parameters (400) lie above it. Grey diagonal lines mark equal training compute from 1e21 to 1e25 FLOPs." style="width:100%;height:auto;" />
+  <figcaption><strong>Figure 1. Training tokens against parameters.</strong> Grey lines connect models with the same training compute <d-math>6ND</d-math>. GPT-3 and Gopher sit far below the Chinchilla line; recent open models sit above it. For DeepSeek-V3 (a mixture of experts) the horizontal position uses active parameters. Model sizes and token counts are from the slides and Hoffmann et al. Original figure made for these notes.</figcaption>
+</figure>
 
 <h2 id="slide-37">Slide 37</h2>
 
@@ -489,6 +709,16 @@
 <p>If we go through the same dataset several times, we increase the number of tokens processed without adding new text. One complete pass through the dataset is called an epoch. Repetition can help, but repeated data is not automatically as valuable as fresh data. The lecture also discusses better filtering, synthetic data, code, mathematics, and other modalities as ways to obtain more useful training material.</p>
 
 <p>So knowing the size of a fixed dataset does not, by itself, tell us the best model size or how long to train.</p>
+
+<h3 id="a-simple-training-and-serving-cost-example">A simple training and serving cost example</h3>
+
+<p>Consider two hypothetical dense models: a 1B-parameter model trained on 40B tokens and a 2B-parameter model trained on 20B tokens. Both have an estimated training cost of</p>
+
+<d-math block="">
+6(1\times10^9)(40\times10^9)=2.4\times10^{20}\ \mathrm{FLOPs}.
+</d-math>
+
+<p>Using the rough inference estimate $2N$ FLOPs per token, the smaller model needs about 2 billion FLOPs per token, compared with 4 billion for the larger model. If both models meet the same quality requirement, the smaller one may be cheaper to serve. Equal training compute does not guarantee equal quality, and actual serving costs also depend on context length, hardware and memory.</p>
 
 <h2 id="slide-38">Slide 38</h2>
 
@@ -504,11 +734,20 @@
 
 <p>Consider a simplified example where each token is independently correct with probability $p$. The probability of getting all 10 tokens correct is:</p>
 
-\[p^{10}.\]
+<d-math block="">
+p^{10}.
+</d-math>
 
 <p>If per-token correctness is 50%, the probability of a fully correct answer is about 0.1%. At 80%, it is about 10.7%. At 90%, it is about 34.9%.</p>
 
 <p>So gradual improvement in individual predictions can produce a much sharper-looking change in whole-answer accuracy.</p>
+
+<p>Figure 2 shows how the answer length controls this effect. For a one-token answer, exact-match accuracy rises in a straight line with <d-math>p</d-math>. For a 50-token answer it stays near zero until <d-math>p</d-math> passes about 0.9 and then shoots up: <d-math>0.9^{50} \approx 0.5\%</d-math>, <d-math>0.95^{50} \approx 7.7\%</d-math> and <d-math>0.99^{50} \approx 60\%</d-math>. If <d-math>p</d-math> improves smoothly with scale, a long-answer benchmark will still look like a sudden jump.</p>
+
+<figure id="exact-match-sharpness">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-19/exact-match-sharpness.png" alt="Probability that the whole answer is exact, p to the power T, plotted against per-token correctness p for T = 1, 10 and 50. The T = 1 curve is a straight line; the T = 10 curve rises late; the T = 50 curve stays near zero until p is about 0.9 and then rises steeply to 1." style="width:100%;height:auto;" />
+  <figcaption><strong>Figure 2. Exact-match accuracy <d-math>p^T</d-math> for answers of <d-math>T</d-math> tokens</strong>, under the independence assumption above. The longer the answer, the more a smooth improvement in <d-math>p</d-math> looks like a sudden jump. Original figure made for these notes.</figcaption>
+</figure>
 
 <p>The independence assumption is a simplification, but it helps explain the effect of the metric.</p>
 
@@ -536,11 +775,15 @@
 
 <p>For example, suppose a cafeteria has 23 apples, uses 20, and buys 6 more. We can first calculate:</p>
 
-\[23 - 20 = 3.\]
+<d-math block="">
+23 - 20 = 3.
+</d-math>
 
 <p>Then we add the new apples:</p>
 
-\[3 + 6 = 9.\]
+<d-math block="">
+3 + 6 = 9.
+</d-math>
 
 <p>The final answer is 9 apples. Writing the intermediate steps can help the model keep track of what happened to the quantities.</p>
 
@@ -550,7 +793,142 @@
 
 <p>The benefit becomes more apparent when the model is capable enough to produce good intermediate steps.</p>
 
-<p>The notes stop at slide 41, where we ended the lecture.</p>
+<p>The lecture ended at slide 41 in class. The remaining slides are summarized below.</p>
+
+<h2 id="slides-4250-pretraining-in-practice">Slides 42–50: Pretraining in practice</h2>
+
+<p>Slide 42 collects hypotheses for why abilities such as in-context learning and chain-of-thought appear. The last part of the deck (slides 43–49) then turns from what pretraining achieves to why it is hard to do at scale. Slides 44–46 are about data: filtering web-scale text is a large engineering problem in itself, and projects such as LLM360, with its TxT360 dataset, publish their data and training code so the whole process can be studied. These slides are mostly images and are not reproduced here.</p>
+
+<h3 id="memory-math-why-one-gpu-is-not-enough">Memory math: why one GPU is not enough</h3>
+
+<p>Training with the Adam optimizer in mixed precision keeps about 16 bytes of state per parameter <d-cite key="rajbhandari2020zero"></d-cite>:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>What is stored</th>
+      <th>Precision</th>
+      <th>Bytes per parameter</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Weights used in the forward and backward pass</td>
+      <td>16-bit</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>Gradients</td>
+      <td>16-bit</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>Master copy of the weights, for the update</td>
+      <td>32-bit</td>
+      <td>4</td>
+    </tr>
+    <tr>
+      <td>Adam first moment <d-math>m</d-math></td>
+      <td>32-bit</td>
+      <td>4</td>
+    </tr>
+    <tr>
+      <td>Adam second moment <d-math>v</d-math></td>
+      <td>32-bit</td>
+      <td>4</td>
+    </tr>
+    <tr>
+      <td><strong>Total</strong></td>
+      <td> </td>
+      <td><strong>16</strong></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Multiplying by the parameter count reproduces the table on slide 47. Dividing by 80 GB (the memory of one high-end GPU) and rounding up gives the minimum number of GPUs:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th>Training state (16 bytes × params)</th>
+      <th>80 GB GPUs needed</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1B</td>
+      <td>16 GB</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>7B</td>
+      <td>112 GB</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>70B</td>
+      <td>1.1 TB</td>
+      <td>14</td>
+    </tr>
+    <tr>
+      <td>405B</td>
+      <td>6.5 TB</td>
+      <td>81</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>This is before activations, the intermediate values saved for the backward pass, which grow with batch size times sequence length. So the model itself has to be split across GPUs, not only the data.</p>
+
+<h3 id="splitting-the-work-across-gpus">Splitting the work across GPUs</h3>
+
+<p>Slides 48–49 list the standard ways to divide training across <d-math>G</d-math> GPUs:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>What is split</th>
+      <th>Each GPU holds</th>
+      <th>Main cost</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Data parallel</td>
+      <td>the batch</td>
+      <td>a full copy of the model</td>
+      <td>averaging gradients every step</td>
+    </tr>
+    <tr>
+      <td>ZeRO / FSDP</td>
+      <td>optimizer state, gradients, weights</td>
+      <td><d-math>1/G</d-math> of the training state</td>
+      <td>gathering weights layer by layer</td>
+    </tr>
+    <tr>
+      <td>Tensor parallel</td>
+      <td>each weight matrix</td>
+      <td>a slice of every layer</td>
+      <td>communication inside every layer</td>
+    </tr>
+    <tr>
+      <td>Pipeline parallel</td>
+      <td>the layers</td>
+      <td>a contiguous stack of layers</td>
+      <td>idle “bubbles” between micro-batches</td>
+    </tr>
+    <tr>
+      <td>Expert parallel (MoE)</td>
+      <td>the experts</td>
+      <td>a subset of experts</td>
+      <td>all-to-all routing of tokens</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Data parallelism alone does not solve the memory problem, because every GPU still holds the full 16 bytes per parameter. ZeRO and FSDP remove that duplication: with 16 GPUs, each holds <d-math>1/16</d-math> of the 1.1 TB training state of a 70B model, about 70 GB <d-cite key="rajbhandari2020zero"></d-cite>. Real training runs combine several strategies (“3D parallelism”), for example tensor parallelism within a node, pipeline parallelism across nodes, and data parallelism or FSDP across everything. The next lecture moves from pretraining to post-training: SFT, RLHF and DPO.</p>
  </d-article>
 
       <d-appendix>

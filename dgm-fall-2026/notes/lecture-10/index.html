@@ -71,6 +71,11 @@
             ],
             "editors": [
               
+              {
+                "editor": "Sishen Liu",
+                "editorURL": "https://github.com/Stonelss2023"
+              }
+              
             ],
             "katex": {
               "delimiters": [
@@ -259,7 +264,14 @@ a_j^{[i]} = \phi\!\left(u_j^{[i]}\right).
   <li>$\beta_j$ controls the feature’s <strong>location</strong> or mean.</li>
   <li>Both are trainable parameters, shared across all examples but different for each
 feature.</li>
+  <li>$\gamma_j$ is initialized to 1 and $\beta_j$ is initialized to 0, so training starts
+from plain standardization and the parameters change as the model learns.</li>
 </ul>
+
+<p>Why is this needed? With mean 0 and variance 1, the normalized inputs sent to a sigmoid
+tend to fall around the linear portion of the activation function, making it act like a
+linear activation. The learned scale and shift let the network move the inputs to where
+the activation actually provides non-linearities.</p>
 
 <p>This second step means BatchNorm can learn more than plain standardization. If the
 network needs a different scale or offset, $\gamma_j$ and $\beta_j$ can restore it. In
@@ -369,7 +381,7 @@ what changes at test time and why BatchNorm can help optimization.</p>
         <span class="k">return</span> <span class="n">logits</span>
 </code></pre></div></div>
 
-<p>Source: https://github.com/rasbt/stat453-deep-learningss21/blob/main/L11/code/batchnorm.ipynb</p>
+<p>Source: https://github.com/rasbt/stat453-deep-learning-ss21/blob/main/L11/code/batchnorm.ipynb</p>
 
 <h3 id="training-and-testing">Training and Testing</h3>
 
@@ -496,7 +508,7 @@ for the difference between evaluation mode and disabling gradient recording.</p>
 
 <h3 id="smoother-optimization-and-larger-learning-rates">Smoother Optimization and Larger Learning Rates</h3>
 
-<p>Santurkar et al. (2018) argued that BatchNorm makes the optimization landscape smoother. This produces more predictable and stable gradients, allowing faster training and larger learning rates.</p>
+<p>Santurkar et al. (2018) argued that BatchNorm makes the optimization landscape smoother <d-cite key="santurkar2018"></d-cite>. This produces more predictable and stable gradients, allowing faster training and larger learning rates.</p>
 
 <p>The lecture presents two experiments supporting this interpretation:</p>
 
@@ -512,33 +524,105 @@ for the difference between evaluation mode and disabling gradient recording.</p>
 <p>The lecture discusses several additional findings:</p>
 
 <ul>
-  <li><strong>Reduced reliance on individual directions:</strong> Morcos et al. (2018) found that BatchNorm implicitly discourages reliance on individual units or particular linear combinations of units.</li>
-  <li><strong>Implicit regularization:</strong> Luo et al. (2018) studied how BatchNorm can act as a regularizer and improve generalization.</li>
-  <li><strong>Potential gradient instability:</strong> Yang et al. (2019) showed that BatchNorm can cause exploding gradients in deep networks without skip connections. Careful tuning may therefore still be necessary.</li>
+  <li><strong>Reduced reliance on individual directions:</strong> Morcos et al. (2018) found that BatchNorm implicitly discourages reliance on individual units or particular linear combinations of units <d-cite key="morcos2018"></d-cite>.</li>
+  <li><strong>Implicit regularization:</strong> Luo et al. (2018) studied how BatchNorm can act as a regularizer and improve generalization <d-cite key="luo2018"></d-cite>.</li>
+  <li><strong>Potential gradient instability:</strong> Yang et al. (2019) showed that BatchNorm can cause exploding gradients in deep networks without skip connections <d-cite key="yang2019"></d-cite>. Careful tuning may therefore still be necessary.</li>
 </ul>
 
 <p>BatchNorm’s effectiveness should not be attributed solely to reducing internal covariate shift.</p>
 
 <h3 id="practical-considerations">Practical Considerations</h3>
 
-<p>BatchNorm estimates the mean and variance from each mini-batch. Larger batches generally provide more stable estimates. With very small batches, such as four or fewer examples, these estimates can become noisy. This is relevant during fine-tuning or when memory constraints limit the batch size.</p>
+<p>BatchNorm estimates the mean and variance from each mini-batch. Larger batches generally provide more stable estimates. With very small batches, such as four or fewer examples, these estimates can become noisy. This is relevant during fine-tuning or when memory constraints limit the batch size. A practical tip is therefore to select the largest mini-batch size allowed by the GPU, and, for classification, to keep the mini-batch large relative to the number of classes in the dataset so that each mini-batch has a more proportional representation of the classes.</p>
 
 <p>Two common approaches are:</p>
 
 <ol>
   <li><strong>Freeze BatchNorm:</strong> Use stored running statistics instead of recomputing statistics from the current small batch.</li>
-  <li><strong>Use GroupNorm:</strong> Normalize groups of channels within each example, avoiding dependence on batch size.</li>
+  <li><strong>Use GroupNorm:</strong> Normalize groups of channels within each example, avoiding dependence on batch size <d-cite key="wu2018groupnorm"></d-cite>.</li>
 </ol>
 
 <p>GroupNorm connects related normalization methods: one group corresponds to LayerNorm over the same dimensions, while one channel per group corresponds to InstanceNorm.</p>
 
-<p>Unlike BatchNorm, which computes statistics across examples in a mini-batch, LayerNorm computes statistics across features within an example. LayerNorm is commonly used in Transformers.</p>
+<p>Unlike BatchNorm, which computes statistics across examples in a mini-batch, LayerNorm computes statistics across features within an example <d-cite key="ba2016layernorm"></d-cite>. Because those statistics never involve other examples, LayerNorm behaves identically at training and evaluation time and works even with a batch size of one, which is part of why it is the normalization of choice in Transformers.</p>
 
 <p>The lecture also raises the question of whether BatchNorm should be placed before or after the activation function. This is a design consideration when choosing a network architecture.</p>
+
+<h3 id="batchnorm-placement-before-or-after-activation">BatchNorm Placement: Before or After Activation?</h3>
+
+<p>Whether to place BatchNorm <strong>before</strong> or <strong>after</strong> the activation function is a practical architectural choice. The lecture notes benchmark data comparing placement relative to ReLU:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Placement</th>
+      <th>Accuracy</th>
+      <th>LogLoss</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Before ReLU</td>
+      <td>0.474</td>
+      <td>2.35</td>
+      <td>Original paper convention</td>
+    </tr>
+    <tr>
+      <td>Before ReLU + scale &amp; bias</td>
+      <td>0.478</td>
+      <td>2.33</td>
+      <td>Original paper convention</td>
+    </tr>
+    <tr>
+      <td>After ReLU</td>
+      <td>0.499</td>
+      <td>2.21</td>
+      <td>Higher accuracy / lower log-loss in benchmark</td>
+    </tr>
+    <tr>
+      <td>After ReLU + scale &amp; bias</td>
+      <td>0.493</td>
+      <td>2.24</td>
+      <td>Slightly lower accuracy than after ReLU alone</td>
+    </tr>
+  </tbody>
+</table>
 
 <h2 id="5-weight-initialization-why-do-we-care">5. Weight Initialization: Why Do We Care?</h2>
 
 <p>Weight initialization determines the starting values of a neural network’s parameters. Two important considerations are breaking symmetry between neurons and choosing an appropriate weight scale.</p>
+
+<h3 id="51-breaking-symmetry">5.1 Breaking Symmetry</h3>
+
+<p>Initializing all weights to zero creates a <strong>symmetry problem</strong>. Neurons in the same hidden layer begin with identical parameters, produce identical outputs, and receive identical updates. They therefore fail to learn different features.</p>
+
+<p>Random initialization breaks this symmetry by giving neurons different starting weights.</p>
+
+<h3 id="52-choosing-the-weight-scale">5.2 Choosing the Weight Scale</h3>
+
+<p>The lecture emphasizes starting with relatively small weights. Traditional initialization methods include:</p>
+
+<ul>
+  <li>Sampling from a uniform distribution, such as <code class="language-plaintext highlighter-rouge">[0, 1]</code>, or preferably a distribution centered around zero, such as <code class="language-plaintext highlighter-rouge">[-0.5, 0.5]</code>.</li>
+  <li>Sampling from a Gaussian distribution with mean zero and a small variance, such as <code class="language-plaintext highlighter-rouge">0.1</code> or <code class="language-plaintext highlighter-rouge">0.01</code>.</li>
+</ul>
+
+<figure id="figure-init-scale" class="l-body-outset">
+  <div class="row">
+    <div class="col three">
+      <img src="/dgm-fall-2026/assets/img/notes/lecture-10/init-scale-variance.svg" alt="Three curves showing activation scale against layer depth on a logarithmic axis: one decaying toward zero, one growing without bound, and one flat." />
+    </div>
+  </div>
+  <figcaption>
+    <strong>Why the scale has to be chosen, not guessed.</strong>
+    A layer with $n$ inputs and weights of standard deviation $\sigma$ multiplies the
+    activation variance by roughly $n\sigma^2$. Anything below one shrinks the signal
+    geometrically with depth and anything above one grows it, so after a handful of layers
+    the activations are either numerically dead or saturated. Xavier and He initialization
+    are the two ways of setting $\sigma$ so the factor sits at one.
+  </figcaption>
+</figure>
 
 <h2 id="6-xavier--he-initialization">6. Xavier &amp; He Initialization</h2>
 
@@ -546,7 +630,7 @@ for the difference between evaluation mode and disabling gradient recording.</p>
 
 <h3 id="61-xavier-initialization">6.1 Xavier Initialization</h3>
 
-<p>Xavier initialization, also known as Glorot initialization, was introduced by Glorot and Bengio (2010). Its main goal is to keep the variance of activations during the forward pass and gradients during the backward pass approximately stable across layers.</p>
+<p>Xavier initialization, also known as Glorot initialization, was introduced by Glorot and Bengio (2010) <d-cite key="glorot2010"></d-cite>. Its main goal is to keep the variance of activations during the forward pass and gradients during the backward pass approximately stable across layers.</p>
 
 <p>The method consists of two steps:</p>
 
@@ -605,7 +689,7 @@ z_j^{(l)} = \sum_{k=1}^{m^{(l-1)}} W_{jk}^{(l)} \, a_k^{(l-1)}
 
 <h3 id="63-he-initialization">6.3 He Initialization</h3>
 
-<p>He initialization, also called Kaiming initialization, was introduced by He et al. (2015). It is designed particularly for neural networks that use the <strong>ReLU activation function</strong>.</p>
+<p>He initialization, also called Kaiming initialization, was introduced by He et al. (2015) <d-cite key="he2015"></d-cite>. It is designed particularly for neural networks that use the <strong>ReLU activation function</strong>.</p>
 
 <p>Xavier initialization relies on assumptions that are more suitable for activations such as tanh. However, ReLU behaves differently:</p>
 
@@ -668,22 +752,9 @@ W^{(l)}\leftarrow W^{(l)}
 
 <h3 id="72-key-takeaway">7.2 Key Takeaway</h3>
 
-<p>Xavier and He initialization help maintain stable signal propagation across network layers. PyTorch provides built-in methods to initialize weights automatically, making deep neural networks easier to train.</p>
+<p>Xavier and He initialization help maintain stable signal propagation across network layers. PyTorch provides built-in methods to initialize weights automatically, making deep neural networks easier to train. ### Looking Ahead: From Signal Stability to Optimization</p>
 
-<h3 id="breaking-symmetry">Breaking Symmetry</h3>
-
-<p>Initializing all weights to zero creates a <strong>symmetry problem</strong>. Neurons in the same hidden layer begin with identical parameters, produce identical outputs, and receive identical updates. They therefore fail to learn different features.</p>
-
-<p>Random initialization breaks this symmetry by giving neurons different starting weights.</p>
-
-<h3 id="choosing-the-weight-scale">Choosing the Weight Scale</h3>
-
-<p>The lecture emphasizes starting with relatively small weights. Traditional initialization methods include:</p>
-
-<ul>
-  <li>Sampling from a uniform distribution, such as <code class="language-plaintext highlighter-rouge">[0, 1]</code>, or preferably a distribution centered around zero, such as <code class="language-plaintext highlighter-rouge">[-0.5, 0.5]</code>.</li>
-  <li>Sampling from a Gaussian distribution with mean zero and a small variance, such as <code class="language-plaintext highlighter-rouge">0.1</code> or <code class="language-plaintext highlighter-rouge">0.01</code>.</li>
-</ul>
+<p>BatchNorm and principled weight initialization (Xavier and He) help keep activation and gradient scales well-behaved across depth, making deep networks trainable. However, keeping signals from exploding or vanishing does not by itself guarantee fast or well-directed updates—that also depends on how gradient steps are taken (such as learning rate schedules, momentum, and optimizers like Adam), which leads into optimization and learning rates next (October 8).</p>
 
  </d-article>
 

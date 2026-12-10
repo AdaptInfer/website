@@ -63,6 +63,19 @@
             ],
             "editors": [
               
+              {
+                "editor": "Shreya Lakhera"
+              },
+              
+              {
+                "editor": "Balkan Yildirim"
+              },
+              
+              {
+                "editor": "",
+                "editorURL": "https://github.com/bal-yil"
+              }
+              
             ],
             "katex": {
               "delimiters": [
@@ -143,9 +156,11 @@
 
       <d-article> <h2 id="1-recap-generative-models-and-autoencoders">1. Recap: Generative Models and Autoencoders</h2>
 
-<p>Last lecture introduced generative models, which model the joint distribution of data <d-math>P(X,Y)</d-math> in order to generate new data <d-math>X</d-math>. It also introduced the autoencoder, an unsupervised model that learns to reduce the dimensionality of data <d-math>X</d-math> into a more compact, latent space <d-math>z</d-math>, and then reconstruct <d-math>X</d-math> from the latent space.</p>
+<p>Last lecture introduced generative models, which learn a distribution over data so that they can generate new examples. For unlabeled data, this can be a model of $p(x)$. When labels are included, a generative classifier can instead model the joint distribution $p(x,y)$.</p>
 
-<h3 id="two-paths-to-pyx">Two Paths to <d-math>P(Y|X)</d-math></h3>
+<p>It also introduced autoencoders: models that encode an input into a latent representation and decode that representation to reconstruct the input. A standard autoencoder learns reconstruction, but does not automatically provide a useful distribution from which to sample new latent codes.</p>
+
+<h3 id="two-paths-to-pyx">Two Paths to $P(Y|X)$</h3>
 
 <p>Two ways of predicting a label $Y$ from an input $X$, given observations $X, Y$:</p>
 
@@ -154,10 +169,13 @@
   <li><strong>Generative models:</strong> Learn $P(X\mid Y)$ and $P(Y)$, then calculate:</li>
 </ul>
 
-<d-math block="">
-P(X)=\int_Y P(X|Y)P(Y)\,dY,
-\qquad P(Y|X)=\frac{P(X|Y)P(Y)}{P(X)}
-</d-math>
+\[P(X)=\int_Y P(X|Y)P(Y)\,dY, \qquad P(Y|X)=\frac{P(X|Y)P(Y)}{P(X)}\]
+
+<p><strong>Clarification: discrete class labels.</strong> The integral above applies when $Y$ is continuous. For discrete labels, such as cat or dog, we sum over the possible classes instead:</p>
+
+\[P(X)=\sum_y P(X\mid Y=y)P(Y=y).\]
+
+<p>The Bayes’ rule expression stays the same. For example, a generative classifier combines how likely an image is within each class with how common that class is, then uses these quantities to predict its label.</p>
 
 <h3 id="deep-generative-models">Deep Generative Models</h3>
 
@@ -166,8 +184,8 @@ P(X)=\int_Y P(X|Y)P(Y)\,dY,
 <p>Because we do not observe $z$, two important computations become difficult:</p>
 
 <ul>
-  <li><strong>Marginal likelihood:</strong> <d-math>p_\theta(x)=\int p_\theta(x,z)\,dz</d-math></li>
-  <li><strong>Posterior inference:</strong> <d-math>p_\theta(z\mid x) \propto p_\theta(x\mid z)p(z)</d-math></li>
+  <li><strong>Marginal likelihood:</strong> $p_\theta(x)=\int p_\theta(x,z)\,dz$</li>
+  <li><strong>Posterior inference:</strong> $p_\theta(z\mid x) \propto p_\theta(x\mid z)p(z)$</li>
 </ul>
 
 <p>Each type of deep generative model makes a tradeoff.</p>
@@ -187,9 +205,7 @@ P(X)=\int_Y P(X|Y)P(Y)\,dY,
   </figcaption>
 </figure>
 
-<d-math block="">
-\mathcal{L} (x,x')=\|x-x'\|_2^2=\sum_i(x_i-{x'}_i)^2
-</d-math>
+\[\mathcal{L} (x,x')=\|x-x'\|_2^2=\sum_i(x_i-{x'}_i)^2\]
 
 <p>This bottleneck enables the autoencoder to capture useful structure. However, without knowing the distribution of this latent space $z$, we cannot conveniently use the autoencoder to generate new $X$: a randomly chosen $z$ may fall in a region the decoder has never learned to use.</p>
 
@@ -199,15 +215,15 @@ P(X)=\int_Y P(X|Y)P(Y)\,dY,
 
 <p>The goal is to shape the latent space $z$ into a chosen prior distribution $p(z)$. Once the model is trained, this allows us to sample from this distribution and feed it through the decoder to generate new $x’$. This introduces a new problem: the encoder needs to learn to map inputs $x$ to our chosen latent space. To achieve this, rather than mapping each $x$ to a single point in $z$, the encoder will map inputs to conditional distributions $q(z\mid x)$ that align with our prior $p(z)$.</p>
 
+<p><strong>Clarification: balancing reconstruction and the prior.</strong> “Aligning” the encoder distribution with the prior does not mean forcing every input to have exactly the same latent distribution. The encoder still needs to retain information that helps the decoder reconstruct each input. The reconstruction term rewards retaining that information, while the KL term discourages moving too far from the prior. A common prior is $p(z)=\mathcal{N}(0,I)$.</p>
+
 <h3 id="the-encoder-variational-inference">The Encoder: Variational Inference</h3>
 
 <p>We want to approximate the true posterior $p(z\mid x)$. Variational inference is a method that will allow the encoder to learn a proxy for this posterior.</p>
 
 <p>The main idea is to choose a family of distributions parameterized by <strong>variational parameters</strong> $v$,</p>
 
-<d-math block="">
-q(z|v)
-</d-math>
+\[q(z|v)\]
 
 <p>then find $v$ that minimizes the discrepancy between q and the true posterior. Restricting the distributional family to known distributions makes this feasible.</p>
 
@@ -224,9 +240,7 @@ q(z|v)
 
 <p>In a VAE, an encoder network, with weights $\phi$, learns the parameters of $q_{\phi}(z\mid x)$. Our measure of how close q is to the posterior of interest is the KL divergence:</p>
 
-<d-math block="">
-D_{\text{KL}}(q_{\phi}(z|x)\|p_{\theta}(z|x))
-</d-math>
+\[D_{\text{KL}}(q_{\phi}(z|x)\|p_{\theta}(z|x))\]
 
 <h3 id="the-decoder">The Decoder</h3>
 
@@ -241,15 +255,15 @@ D_{\text{KL}}(q_{\phi}(z|x)\|p_{\theta}(z|x))
 
 <p>To train the model, we’d ideally maximize the likelihood of training data:</p>
 
-<d-math block="">
-p_{\theta}(x) = \int p_{\theta}(z)p_{\theta}(x|z)\,dz
-</d-math>
+\[p_{\theta}(x) = \int p_{\theta}(z)p_{\theta}(x|z)\,dz\]
 
 <h3 id="bringing-it-together">Bringing it Together</h3>
 
-<p>The decoder network has parameters <d-math>\theta</d-math>, describing a distribution over reconstructed observations. It predicts a mean and diagonal covariance for <d-math>x\mid z</d-math>.</p>
+<p>The decoder network has parameters $\theta$ and specifies the observation distribution $p_\theta(x\mid z)$. Its outputs depend on the chosen likelihood. A Gaussian decoder may predict a mean with either fixed or learned variance, while a Bernoulli decoder predicts probabilities for binary observations.</p>
 
-<p>The encoder network has parameters <d-math>\phi</d-math> and describes a distribution over the latent space. It predicts a mean and diagonal covariance for <d-math>z\mid x</d-math>.</p>
+<p>The encoder network has parameters $\phi$ and specifies the approximate posterior $q_\phi(z\mid x)$. In the Gaussian example used here, it predicts a mean and diagonal variance, usually represented through log-variance for implementation.</p>
+
+<p>The encoder network has parameters $\phi$ and describes a distribution over the latent space. It predicts a mean and diagonal covariance for $z\mid x$.</p>
 
 <figure id="early-stopping" class="l-body-outset">
   <div class="row">
@@ -266,40 +280,25 @@ p_{\theta}(x) = \int p_{\theta}(z)p_{\theta}(x|z)\,dz
 
 <p>Start with the log-likelihood of the observation $x$ under the model parameterized by $\theta$. We take the expectation over the posterior distribution produced by the encoder network (they are equivalent since $p_\theta(x^{(i)})$ does not depend on $z$).</p>
 
-<d-math block="">
-\log p_\theta(x^{(i)})
-=\mathbb{E}_{z \sim q_\phi(z|x^{(i)})}\left[
-\log p_\theta(x^{(i)})
-\right]
-</d-math>
+\[\log p_\theta(x^{(i)}) =\mathbb{E}_{z \sim q_\phi(z|x^{(i)})}\left[ \log p_\theta(x^{(i)}) \right]\]
 
 <p>The next steps are an application of Bayes’ Rule, arithmetic, and the definition of KL divergence:</p>
 
-<d-math block="">
-\begin{aligned}
-=&amp;\mathbb{E}_{z}\left[
-\log \frac{p_\theta(x^{(i)}|z)p_\theta(z)}{p_\theta(z|x^{(i)})}
-\right] \\
-=&amp;\mathbb{E}_{z}\left[
-\log \frac{p_\theta(x^{(i)}|z)p_\theta(z)}{p_\theta(z|x^{(i)})} \frac{q_\phi(z|x^{(i)})}{q_\phi(z|x^{(i)})}
-\right] \\
-=&amp;\mathbb{E}_{z}\left[ \log p_\theta(x^{(i)}|z) \right] - \mathbb{E}_{z}\left[ \log \frac{q_\phi(z|x^{(i)})}{p_\theta(z)} \right] + \mathbb{E}_{z}\left[ \log \frac{q_\phi(z|x^{(i)})}{p_\theta(z|x^{(i)})} \right] \\
-=&amp;\mathbb{E}_{z}\left[\log p_\theta(x^{(i)}|z)\right]
-- D_{\text{KL}}(q_\phi(z|x^{(i)})\|p_\theta(z))
-+ D_{\text{KL}}(q_\phi(z|x^{(i)})\|p_\theta(z|x^{(i)}))
-\end{aligned}
-</d-math>
+\[\begin{aligned} =&amp;\mathbb{E}_{z}\left[ \log \frac{p_\theta(x^{(i)}|z)p_\theta(z)}{p_\theta(z|x^{(i)})} \right] \\ =&amp;\mathbb{E}_{z}\left[ \log \frac{p_\theta(x^{(i)}|z)p_\theta(z)}{p_\theta(z|x^{(i)})} \frac{q_\phi(z|x^{(i)})}{q_\phi(z|x^{(i)})} \right] \\ =&amp;\mathbb{E}_{z}\left[ \log p_\theta(x^{(i)}|z) \right] - \mathbb{E}_{z}\left[ \log \frac{q_\phi(z|x^{(i)})}{p_\theta(z)} \right] + \mathbb{E}_{z}\left[ \log \frac{q_\phi(z|x^{(i)})}{p_\theta(z|x^{(i)})} \right] \\ =&amp;\mathbb{E}_{z}\left[\log p_\theta(x^{(i)}|z)\right] - D_{\text{KL}}(q_\phi(z|x^{(i)})\|p_\theta(z)) + D_{\text{KL}}(q_\phi(z|x^{(i)})\|p_\theta(z|x^{(i)})) \end{aligned}\]
 
-<p>This first term is the reconstruction loss. The second measures how close our learned function $q$, within the variational family, is to our chosen prior. The third term measures how far our learned function $q$ is from the true distribution $p_\theta(z\mid x^{(i)})$. We do not know $p_\theta(z\mid x^{(i)})$ so we choose to ignore it. We do know it’s nonnegative, so the first two terms form an <strong>evidence lower bound (ELBO)</strong>:</p>
+<p>The first term rewards reconstruction, while the second penalizes differences between the encoder distribution and the chosen prior. Together, they form the ELBO.</p>
 
-<d-math block="">
-\begin{aligned}
-\mathcal{L}_{\mathrm{ELBO}}(x^{(i)},\theta,\phi)
-&amp;=\mathbb{E}_{z}[\log p_\theta(x^{(i)}|z)]
--D_{\mathrm{KL}}(q_\phi(z|x^{(i)})\|p_\theta(z)) \\
-&amp;\leq\log p_\theta(x^{(i)})
-\end{aligned}
-</d-math>
+<p>The remaining term is the KL divergence between the encoder distribution and the model’s true posterior:</p>
+
+\[\log p_\theta(x)-\mathcal{L}_{\mathrm{ELBO}}(x,\theta,\phi)=D_{\mathrm{KL}}\!\left(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x)\right).\]
+
+<p>Because KL divergence is nonnegative, the ELBO cannot exceed the log-likelihood. We optimize this computable lower bound rather than assume that the remaining term is zero. The bound becomes exact when the approximate posterior equals the true posterior.</p>
+
+<p>For a fixed generative model, improving the encoder’s posterior approximation tightens the bound. During VAE training, both the encoder and decoder are updated.</p>
+
+<p>We do not know $p_\theta(z\mid x^{(i)})$ so we choose to ignore it. We do know it’s nonnegative, so the first two terms form an <strong>evidence lower bound (ELBO)</strong>:</p>
+
+\[\begin{aligned} \mathcal{L}_{\mathrm{ELBO}}(x^{(i)},\theta,\phi) &amp;=\mathbb{E}_{z}[\log p_\theta(x^{(i)}|z)] -D_{\mathrm{KL}}(q_\phi(z|x^{(i)})\|p_\theta(z)) \\ &amp;\leq\log p_\theta(x^{(i)}) \end{aligned}\]
 
 <p>Training maximizes the ELBO. The two terms serve different purposes:</p>
 
@@ -308,25 +307,104 @@ p_{\theta}(x) = \int p_{\theta}(z)p_{\theta}(x|z)\,dz
   <li><strong>Prior regularization term:</strong> Penalizes the encoder distribution for being too far from the prior, helping make samples of $z$ from the prior useful for generation.</li>
 </ul>
 
+<p><strong>Clarification of “ignore it” above.</strong> The quantity known to be nonnegative is the posterior <strong>KL divergence</strong>, not the posterior itself. We leave that KL term out of the objective we can compute; we do not assume it vanishes. It remains the gap between the log-likelihood and the ELBO. For example, if the log-likelihood were $-8$ and the posterior KL were $2$, the ELBO would be $-10$, which is indeed a lower bound on $-8$.</p>
+
+<h3 id="the-reparameterization-trick">The Reparameterization Trick</h3>
+
+<p>During VAE training, the encoder predicts the mean and variance of a Gaussian latent distribution. To enable backpropagation through latent sampling, the reparameterization trick separates the randomness from the trainable parameters:</p>
+
+\[\epsilon \sim \mathcal{N}(0,I)\]
+
+\[z = \mu_\phi(x) + \sigma_\phi(x)\odot\epsilon\]
+
+<p>Here, $\odot$ denotes element-wise multiplication, and $\sigma_\phi(x)$ represents the standard deviation rather than the variance.</p>
+
+<p>Because the random noise $\epsilon$ is independent of the encoder parameters, gradients can flow through both $\mu_\phi(x)$ and $\sigma_\phi(x)$ during backpropagation.</p>
+
+<p><strong>Numerical example:</strong> Suppose the encoder predicts a mean of 2 and a standard deviation of 0.5. If the sampled noise is -1, the latent value becomes:</p>
+
+\[z = 2 + 0.5(-1) = 1.5\]
+
+<p>This sampled latent value is passed to the decoder while preserving a differentiable path to the encoder parameters.</p>
+
+<p><strong>Why gradients can flow.</strong> Once a noise value $\epsilon$ has been sampled, the expression $z=\mu+\sigma\odot\epsilon$ is an ordinary differentiable calculation. In one dimension, its derivatives are $\partial z/\partial\mu=1$ and $\partial z/\partial\sigma=\epsilon$. Backpropagation follows these paths to learn the encoder parameters. The randomness is still present, but its source does not depend on those parameters.</p>
+
+<h3 id="computing-the-gaussian-kl-term">Computing the Gaussian KL Term</h3>
+
+<p>For a diagonal Gaussian encoder and a standard normal prior, assume</p>
+
+\[q_\phi(z\mid x) =\mathcal{N}\!\left(\mu_\phi(x), \operatorname{diag}(\sigma_\phi^2(x))\right), \qquad p(z)=\mathcal{N}(0,I).\]
+
+<p>For this Gaussian posterior and prior, the KL term has the following closed form (Kingma and Welling, Appendix B). <d-cite key="kingma2013auto"></d-cite></p>
+
+\[D_{\mathrm{KL}}(q_\phi(z\mid x)\|p(z)) = \frac{1}{2}\sum_{j=1}^{d_z} \left( \mu_j^2+\sigma_j^2-1-\log\sigma_j^2 \right).\]
+
+<p>Here, the sum runs over the latent dimensions. The parameters
+depend on the input x. If every mean is zero and every variance is
+one, the encoder distribution equals the prior and the KL term
+is zero.</p>
+
+<p>In implementations, the encoder often outputs the log-variance
+rather than the standard deviation:</p>
+
+\[\ell_j=\log\sigma_j^2, \qquad \sigma_j=\exp(\ell_j/2).\]
+
+<p>Thus, latent sampling and the KL term become</p>
+
+\[z=\mu+\exp(\ell/2)\odot\epsilon, \qquad \epsilon\sim\mathcal{N}(0,I),\]
+
+\[D_{\mathrm{KL}} = \frac{1}{2}\sum_{j=1}^{d_z} \left(\mu_j^2+\exp(\ell_j)-1-\ell_j\right).\]
+
+<p><strong>example</strong> For one latent dimension with mean 2 and
+standard deviation 0.5, the variance is 0.25. Therefore,</p>
+
+\[D_{\mathrm{KL}} = \frac{1}{2}\left(4+0.25-1-\log 0.25\right) \approx 2.318.\]
+
+<p>This KL value is determined by the encoder distribution, not by
+the particular noise sample used to obtain z.</p>
+
 <h3 id="putting-it-together">Putting it Together</h3>
 
 <p>Maximizing the lower bound</p>
 
-<d-math block="">
-\mathcal{L}(x^{(i)}, \theta, \phi)
-=\mathbb{E}_{z}[\log p_\theta(x^{(i)}\mid z)]
--D_{\mathrm{KL}}(q_\phi(z\mid x^{(i)})\|p_\theta (z))
-</d-math>
+\[\mathcal{L}(x^{(i)}, \theta, \phi) =\mathbb{E}_{z}[\log p_\theta(x^{(i)}\mid z)] -D_{\mathrm{KL}}(q_\phi(z\mid x^{(i)})\|p_\theta (z))\]
 
-<p>forward pass for a given minibatch:</p>
+<p>For the diagonal Gaussian encoder and standard normal prior
+described above, one training iteration proceeds as follows:</p>
 
 <ol>
-  <li>Start with input data $x$, pass it to encoder network</li>
-  <li>Encoder network uses $q_\phi(z\mid x)$ to predict $\mu_{z\mid x}$ and $\Sigma_{z\mid x}$</li>
-  <li>Sample $z$ from $z\mid x \sim \mathcal{N}(\mu_{z\mid x}, \Sigma_{z\mid x})$, pass it to decoder network</li>
-  <li>Decoder network uses $p_\theta(x\mid z)$ to predict $\mu_{x\mid z}$ and $\Sigma_{x\mid z}$</li>
-  <li>Sample $x\mid z$ from $x\mid z \sim \mathcal{N}(\mu_{x\mid z}, \Sigma_{x\mid z})$</li>
+  <li>Pass each observed input x through the encoder to obtain
+its latent mean and log-variance.</li>
+  <li>Sample independent standard normal noise and construct z
+using the reparameterization trick.</li>
+  <li>Pass z through the decoder to obtain the parameters of
+the observation distribution. For a Gaussian decoder,
+these are its mean and covariance.</li>
+  <li>Evaluate the negative log-likelihood of the observed x
+under that decoder distribution, and add the analytic
+KL divergence between the encoder distribution and the prior.</li>
+  <li>Average the resulting losses over the minibatch,
+backpropagate, and update both the encoder and decoder.</li>
 </ol>
+
+<p><strong>Implementation detail for step 3.</strong> A Gaussian decoder does not have to learn the covariance. It can predict only the mean while using a fixed covariance, such as the identity matrix. If the covariance is learned, its parameterization must keep it valid; for a diagonal covariance, predicting log-variances ensures positive variances after exponentiation.</p>
+
+<p>With one latent sample per example, the loss minimized is</p>
+
+\[\widehat{\mathcal{J}}(x) = -\log p_\theta(x\mid z) + D_{\mathrm{KL}}(q_\phi(z\mid x)\|p(z)), \qquad z\sim q_\phi(z\mid x).\]
+
+<p>Its expectation over the latent sample equals the negative ELBO.
+The reconstruction term is estimated by sampling z, while the
+Gaussian KL term is computed exactly.</p>
+
+<p>Sampling a reconstructed observation from the decoder is optional
+for visualization; it is not required to evaluate this training
+loss. Training evaluates the likelihood of the observed input x,
+rather than replacing x with a sampled reconstruction.</p>
+
+<p><strong>Reconstruction loss.</strong> Given a sampled $z$, the decoder produces a distribution. The diagram shows one draw $\hat{x}$ from it. Training scores the observed $x$ using $-\log p_\theta(x\mid z)$.</p>
+
+<p>For $x=3$ and a Gaussian decoder with unit variance, the reconstruction loss is $\tfrac12(3-\mu)^2+\tfrac12\log(2\pi)$. Moving the predicted mean from 2 to 2.5 lowers the squared-error term from 0.5 to 0.125. Adding the KL penalty gives a one-sample estimate of the negative ELBO.</p>
 
 <figure id="early-stopping" class="l-body-outset">
   <div class="row">
@@ -363,8 +441,8 @@ p_{\theta}(x) = \int p_{\theta}(z)p_{\theta}(x|z)\,dz
 <p>The two networks have competing roles:</p>
 
 <ul>
-  <li><strong>Discriminator <d-math>D(x)</d-math>:</strong> Learns to become better at distinguishing real training data from generated training data.</li>
-  <li><strong>Generator <d-math>G(z)</d-math>:</strong> Learns to generate better training data to fool the discriminator.</li>
+  <li><strong>Discriminator $D(x)$:</strong> Learns to become better at distinguishing real training data from generated training data.</li>
+  <li><strong>Generator $G(z)$:</strong> Learns to generate better training data to fool the discriminator.</li>
 </ul>
 
 <p>The generator takes random noise (sampled from a known prior distribution) as input and supplies the discriminator with generated data. The discriminator assesses the generated data and then supplies the generator its loss function.</p>
@@ -384,21 +462,15 @@ p_{\theta}(x) = \int p_{\theta}(z)p_{\theta}(x|z)\,dz
 
 <p>Discriminator objective:</p>
 
-<d-math block="">
-\text{max}_D \mathcal{L}_D = \mathbb{E}_{x \sim p_\text{data}(x)}[\log D(x)] + \mathbb{E}_{x\sim G(z), z\sim p(z)}[\log (1-D(x))]
-</d-math>
+\[\text{max}_D \mathcal{L}_D = \mathbb{E}_{x \sim p_\text{data}(x)}[\log D(x)] + \mathbb{E}_{x\sim G(z), z\sim p(z)}[\log (1-D(x))]\]
 
 <p>Generator objective:</p>
 
-<d-math block="">
-\text{min}_G \mathcal{L}_G = \mathbb{E}_{x\sim G(z), z\sim p(z)}[\log (1-D(x))]
-</d-math>
+\[\text{min}_G \mathcal{L}_G = \mathbb{E}_{x\sim G(z), z\sim p(z)}[\log (1-D(x))]\]
 
 <p>Together, the GAN objective is a minimax:</p>
 
-<d-math block="">
-\text{min}_G \text{max}_D V(D, G) = \mathbb{E}_{x \sim p_\text{data}(x)}[\log D(x)] + \mathbb{E}_{ z\sim p_z(z)}[\log (1-D(G(z)))]
-</d-math>
+\[\text{min}_G \text{max}_D V(D, G) = \mathbb{E}_{x \sim p_\text{data}(x)}[\log D(x)] + \mathbb{E}_{ z\sim p_z(z)}[\log (1-D(G(z)))]\]
 
 <p>The discriminator maximizes this expression, assigning high probabilities to real examples and low probabilities to generated ones. The generator minimizes it, encouraging the discriminator to assign high probabilities to its outputs.</p>
 
@@ -411,21 +483,48 @@ p_{\theta}(x) = \int p_{\theta}(z)p_{\theta}(x|z)\,dz
 
 <p>Discriminator stochastic gradient (update by ascending):</p>
 
-<d-math block="">
-\nabla_{\theta_d}\frac{1}{m}\sum_{i=1}^{m}
-\left[\log D(x^{(i)})+\log(1-D(G(z^{(i)})))\right]
-</d-math>
+\[\nabla_{\theta_d}\frac{1}{m}\sum_{i=1}^{m} \left[\log D(x^{(i)})+\log(1-D(G(z^{(i)})))\right]\]
 
 <p>Generator stochastic gradient (update by descending):</p>
 
+\[\nabla_{\theta_g}\frac{1}{m}\sum_{i=1}^{m} \log(1-D(G(z^{(i)})))\]
+
+<p>where $m$ is the mini-batch size.</p>
+
+<p>At an ideal equilibrium, the generator distribution matches the data distribution, the optimal discriminator outputs $0.5$, and neither can improve its objective by changing its strategy.</p>
+
+<p><strong>Why the equilibrium value is 0.5.</strong> This statement assumes balanced real and generated labels. If the two distributions match, the input gives the discriminator no information about its source, so its optimal prediction is $0.5$ wherever that shared distribution has support. This is an ideal result, not a guarantee that practical training will converge.</p>
+
+<p><strong>Keeping a network fixed is different from stopping all gradients.</strong> During the generator update, the discriminator’s weights are not updated, but its operations must remain part of the gradient path. Detaching the generated examples at this stage would prevent the generator from receiving the learning signal it needs. During the discriminator update, generated examples can be detached so that the generator is not updated.</p>
+
+<h3 id="why-does-the-optimal-discriminator-output-05">Why does the optimal discriminator output 0.5?</h3>
+
+<p>Fix the generator and denote its generated-data distribution by <d-math>p_g</d-math>. With equally weighted real and generated examples, the discriminator objective can be written as</p>
+
 <d-math block="">
-\nabla_{\theta_g}\frac{1}{m}\sum_{i=1}^{m}
-\log(1-D(G(z^{(i)})))
+V(D,G)=\int \left[p_{\mathrm{data}}(x)\log D(x)+p_g(x)\log(1-D(x))\right]dx.
 </d-math>
 
-<p>where <d-math>m</d-math> is the mini-batch size.</p>
+<p>For a sufficiently expressive discriminator, maximize the integrand at each <d-math>x</d-math>. Write <d-math>a=p_{\mathrm{data}}(x)</d-math>, <d-math>b=p_g(x)</d-math>, and <d-math>u=D(x)</d-math>. When both densities are positive,</p>
 
-<p>At an ideal equilibrium, the generator distribution matches the data distribution, the optimal discriminator outputs <d-math>0.5</d-math>, and neither can improve its objective by changing its strategy.</p>
+<d-math block="">
+\begin{aligned}
+f(u)&amp;=a\log u+b\log(1-u),\\
+f'(u)&amp;=\frac{a}{u}-\frac{b}{1-u}=0,\\
+a(1-u)&amp;=bu,\\
+u^*&amp;=\frac{a}{a+b}.
+\end{aligned}
+</d-math>
+
+<p>Since <d-math>f''(u)=-a/u^2-b/(1-u)^2</d-math> is negative, this stationary point maximizes the objective. If just one density is zero, the maximum is at the corresponding boundary. Thus, wherever the sum of the two densities is positive,</p>
+
+<d-math block="">
+D^*(x)=\frac{p_{\mathrm{data}}(x)}{p_{\mathrm{data}}(x)+p_g(x)}.
+</d-math>
+
+<p>For example, if the real density at a point is three times the generated density, the optimal discriminator assigns that point probability 0.75 of being real. When the two distributions match, <d-math>D^*(x)=1/2</d-math> wherever they have positive density. At this equilibrium, the two terms in the minimax objective each equal <d-math>\log(1/2)</d-math>, so <d-math>V(D^*,G)=-\log 4</d-math>. A discriminator that outputs 0.5 is not by itself proof of convergence: an undertrained discriminator could also output 0.5 on every input.</p>
+
+<p>This expands the equilibrium result on slide 40 using the optimal-discriminator argument in <a href="https://arxiv.org/abs/1406.2661">Goodfellow et al. (2014), Proposition 1</a>.</p>
 
 <h3 id="training-problems">Training Problems</h3>
 
@@ -435,16 +534,150 @@ p_{\theta}(x) = \int p_{\theta}(z)p_{\theta}(x|z)\,dz
   <li><strong>Oscillation:</strong> Generator and discriminator performance fluctuates rather than converging smoothly.</li>
   <li><strong>Mode collapse:</strong> The generator produces only a few kinds of examples, even when training data contains many distinct kinds.</li>
   <li><strong>An overly strong discriminator:</strong> Discriminator confidently rejects generated examples, leaving the generator with a vanishing gradient/the inability to keep up.</li>
-  <li><strong>An overly weak discriminator:</strong> Discriminator is fooled easily by unrealistic outputs and provides unhelpful learning signal (rare).</li>
+  <li><strong>An overly weak discriminator:</strong> It may fail to distinguish realistic outputs from poor ones, giving the generator an unhelpful learning signal.</li>
   <li><strong>Hyperparameter sensitivity:</strong> Generally sensitive to learning rate and other hyperparameters.</li>
 </ul>
 
-<p><strong>Non-saturating generator loss</strong> can help prevent vanishing gradients, ask your doctor if it’s right for you:</p>
+<p>The <strong>non-saturating generator loss</strong> minimizes:</p>
+
+\[\mathcal{L}_{G,\mathrm{NS}}=-\mathbb{E}_{z\sim p(z)}[\log D(G(z))].\]
+
+<p>Equivalently, the generator maximizes $\log D(G(z))$. This provides a stronger learning signal when the discriminator confidently rejects generated examples. It helps with saturation, but does not eliminate every source of training instability.</p>
+
+<p><strong>A simple way to read the non-saturating loss.</strong> If the discriminator assigns a generated example a probability of $0.01$ of being real, its contribution to $-\log D(G(z))$ is about $4.61$. If that probability rises to $0.5$, the contribution falls to about $0.69$. Minimizing this loss therefore rewards making generated examples more convincing to the discriminator.</p>
+
+<h3 id="why-the-non-saturating-generator-loss-helps">Why the non-saturating generator loss helps</h3>
+
+<p>Slide 41 proposes maximizing <d-math>\log D(G(z))</d-math> instead of minimizing <d-math>\log(1-D(G(z)))</d-math>. Equivalently, using gradient descent for both versions, the generator losses for a single generated example are</p>
 
 <d-math block="">
-\nabla_{w_g}\frac{1}{n}\sum_{i=1}^{n}
-\log(D(G(z^{(i)})))
+L_{\mathrm{sat}}=\log(1-D(G(z))),
+\qquad L_{\mathrm{ns}}=-\log D(G(z)).
 </d-math>
+
+<h3 id="deep-convolutional-gan-dcgan">Deep Convolutional GAN (DCGAN)</h3>
+
+<p>Slide 44 introduces the Deep Convolutional Generative Adversarial Network (DCGAN) proposed by Radford, Metz, and Chintala (2015).</p>
+
+<p>The generator starts with a 100-dimensional noise vector sampled from a uniform distribution. Instead of generating the image directly, it first projects and reshapes the noise into a low-resolution spatial representation with many feature maps.</p>
+
+<p>Four fractionally-strided convolutional layers, commonly called transposed convolutions, then progressively increase the spatial resolution to generate a 64 × 64 RGB image.</p>
+
+<p><strong>Generator architecture, layer by layer:</strong></p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>Output shape (C × H × W)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Random noise input</td>
+      <td>100-dimensional vector</td>
+    </tr>
+    <tr>
+      <td>Project and reshape</td>
+      <td>1024 × 4 × 4</td>
+    </tr>
+    <tr>
+      <td>Conv 1</td>
+      <td>512 × 8 × 8</td>
+    </tr>
+    <tr>
+      <td>Conv 2</td>
+      <td>256 × 16 × 16</td>
+    </tr>
+    <tr>
+      <td>Conv 3</td>
+      <td>128 × 32 × 32</td>
+    </tr>
+    <tr>
+      <td>Conv 4</td>
+      <td>3 × 64 × 64</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Here, C denotes the number of channels, while H and W denote the spatial height and width.</p>
+
+<p>Each of the four convolutional stages uses a stride of 2 in the architecture shown on the slide. As the spatial resolution increases, the number of feature maps decreases. The final three channels represent the red, green, and blue components of the generated image.</p>
+
+<p><strong>Why use this architecture?</strong></p>
+
+<p>Unlike the conventional CNNs discussed in Lecture 8, which often reduce spatial resolution as information passes through the network, the DCGAN generator progressively increases spatial resolution. This allows the generator to transform a compact latent representation into a full image using learned convolutional operations.</p>
+
+<p>The architecture shown in the lecture does not use conventional fully connected or pooling layers in its convolutional generation stages.</p>
+
+<p><strong>Reference:</strong> Radford, A., Metz, L., &amp; Chintala, S. (2015). <a href="https://arxiv.org/abs/1511.06434">Unsupervised Representation Learning with Deep Convolutional Generative Adversarial Networks</a>. arXiv:1511.06434.</p>
+
+<p>Both encourage the discriminator to classify the generated example as real, but their gradients behave differently. Let <d-math>s</d-math> be the discriminator’s logit for the generated example, and write <d-math>d=D(G(z))=\sigma(s)</d-math>. Since <d-math>\partial d/\partial s=d(1-d)</d-math>, the chain rule gives</p>
+
+<d-math block="">
+\begin{aligned}
+\frac{\partial L_{\mathrm{sat}}}{\partial s}
+&amp;=-\frac{1}{1-d}d(1-d)=-d,\\
+\frac{\partial L_{\mathrm{ns}}}{\partial s}
+&amp;=-\frac{1}{d}d(1-d)=-(1-d).
+\end{aligned}
+</d-math>
+
+<p>The discriminator parameters are fixed during this update, but we still differentiate through its computation with respect to the generator parameters <d-math>\theta_g</d-math>:</p>
+
+<d-math block="">
+\nabla_{\theta_g}L_{\mathrm{sat}}=-d\nabla_{\theta_g}s,
+\qquad
+\nabla_{\theta_g}L_{\mathrm{ns}}=-(1-d)\nabla_{\theta_g}s.
+</d-math>
+
+<p>=======</p>
+<h3 id="deep-convolutional-gan-dcgan-1">Deep Convolutional GAN (DCGAN)</h3>
+
+<p>While early GANs could use MLPs, <strong>DCGAN</strong> (Radford et al., 2015) applies convolutional architecture to image generation (such as $64 \times 64$ scenes). A generator projects a latent noise vector (for example, a 100-dimensional vector) into a spatial feature map and uses strided/fractionally-strided convolutions to upsample into an image, avoiding fully connected and pooling layers.</p>
+
+<p><strong>Worked example.</strong> Suppose the discriminator confidently rejects a generated image, assigning it a probability of only 0.01 of being real. Compare the derivatives with respect to its logit:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Discriminator output <d-math>d</d-math></th>
+      <th style="text-align: right">Saturating gradient <d-math>-d</d-math></th>
+      <th style="text-align: right">Non-saturating gradient <d-math>-(1-d)</d-math></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>0.01</td>
+      <td style="text-align: right">-0.01</td>
+      <td style="text-align: right">-0.99</td>
+    </tr>
+    <tr>
+      <td>0.50</td>
+      <td style="text-align: right">-0.50</td>
+      <td style="text-align: right">-0.50</td>
+    </tr>
+    <tr>
+      <td>0.99</td>
+      <td style="text-align: right">-0.99</td>
+      <td style="text-align: right">-0.01</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>When <d-math>d=0.01</d-math>, the non-saturating loss gives a logit-gradient magnitude 99 times larger than the original minimax generator loss. This is useful early in training, when generated examples are easy to distinguish from real ones. When <d-math>d</d-math> is close to one, the non-saturating loss provides a smaller gradient, because the generator is already fooling the discriminator.</p>
+
+<p>In PyTorch, if the discriminator returns logits (no final sigmoid), the non-saturating loss can be implemented as binary cross-entropy with target labels of one:</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">fake_logits</span> <span class="o">=</span> <span class="n">discriminator</span><span class="p">(</span><span class="n">generator</span><span class="p">(</span><span class="n">z</span><span class="p">))</span>
+<span class="n">loss_g</span> <span class="o">=</span> <span class="n">F</span><span class="p">.</span><span class="n">binary_cross_entropy_with_logits</span><span class="p">(</span>
+    <span class="n">fake_logits</span><span class="p">,</span> <span class="n">torch</span><span class="p">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">fake_logits</span><span class="p">)</span>
+<span class="p">)</span>
+</code></pre></div></div>
+
+<p>Here <code class="language-plaintext highlighter-rouge">F</code> denotes <code class="language-plaintext highlighter-rouge">torch.nn.functional</code>. During the generator update, gradients must pass through the discriminator to the generator; do not detach the generated examples. The discriminator’s parameters are not updated in this step. Using logits avoids explicitly taking the logarithm of a probability near zero.</p>
+
+<p>The non-saturating objective changes the generator’s optimization signal, not the intended distribution-matching equilibrium. It avoids this particular source of gradient saturation but cannot guarantee useful gradients throughout the network or prevent mode collapse. See <a href="https://arxiv.org/abs/1406.2661">Goodfellow et al. (2014), Section 2</a>.</p>
 
 <h2 id="a-unified-view-bonus">A Unified View (Bonus)</h2>
 
@@ -452,40 +685,33 @@ p_{\theta}(x) = \int p_{\theta}(z)p_{\theta}(x|z)\,dz
 
 <h3 id="gans-rewritten">GANs: Rewritten</h3>
 
-<p>Consider an implicit distribution over $x\sim p_\theta (x\mid y)$ with a binary label <d-math>y</d-math>, where <d-math>y=0</d-math> means generated and <d-math>y=1</d-math> means real:</p>
+<p>Consider an implicit distribution over $x\sim p_\theta (x\mid y)$ with a binary label $y$, where $y=0$ means generated and $y=1$ means real:</p>
 
-<d-math block="">
-p_\theta(x\mid y)=
-\begin{cases}
-p_{g_\theta}(x), &amp; y=0 \\
-p_{\mathrm{data}}(x), &amp; y=1
-\end{cases}
-</d-math>
+\[p_\theta(x\mid y)= \begin{cases} p_{g_\theta}(x), &amp; y=0 \\ p_{\mathrm{data}}(x), &amp; y=1 \end{cases}\]
 
-<p>The generated data is sampled via <d-math>x=G_\theta(z)</d-math>, with $z\sim p(z\mid y=0)$. The discriminator represents a conditional distribution $q_\phi(y\mid x)$:</p>
+<p>The generated data is sampled via $x=G_\theta(z)$, with $z\sim p(z\mid y=0)$. The discriminator represents a conditional distribution $q_\phi(y\mid x)$:</p>
 
-<d-math block="">
-q_\phi^r(y\mid x) = q_\phi(1-y\mid x)
-</d-math>
+\[q_\phi^r(y\mid x) = q_\phi(1-y\mid x)\]
 
 <p>then the objectives become</p>
 
-<d-math block="">
-\begin{aligned}
-\text{max}_\phi \mathcal{L}_\phi = \mathbb{E}_{p_\theta (x\mid y)p(y)}[\log q_\phi (y\mid x)] \\
-\text{max}_\theta \mathcal{L}_\theta = \mathbb{E}_{p_\theta (x\mid y)p(y)}[\log q_\phi^r (y\mid x)]
-\end{aligned}
-</d-math>
+\[\begin{aligned} \text{max}_\phi \mathcal{L}_\phi = \mathbb{E}_{p_\theta (x\mid y)p(y)}[\log q_\phi (y\mid x)] \\ \text{max}_\theta \mathcal{L}_\theta = \mathbb{E}_{p_\theta (x\mid y)p(y)}[\log q_\phi^r (y\mid x)] \end{aligned}\]
 
-<p>These objectives maximize the conditional log-likelihood of $y$ with the distribution $q_\phi (y\mid x)$ conditioned on data/generated data $x$ from $p_\theta (x\mid y)$. Here, $q_\phi (y\mid x)$ is the generative model and $p_\theta(x\mid y)$ is the inference model.</p>
+<p>Here, $p_\theta(x\mid y)$ describes the real or generated data distribution for each source label. The discriminator $q_\phi(y\mid x)$ predicts whether an example is real or generated; it is a classifier, not the generative model.</p>
 
-<p>Compare these to the reconstruction term of a VAE’s ELBO. In a VAE, this term serves to maximize the conditional log-likelihood of $x$ with the generative distribution $p_\theta (x\mid z)$ conditioned on the latent code $z$ inferred by $q_\phi (z\mid x)$. From earlier, we know $p_\theta (x\mid z)$ is the generative model and $q_\phi (z\mid x)$ is the inference model.</p>
+<p>The label-flipped generator objective corresponds to the non-saturating formulation. With a fixed discriminator, the real-data contribution is constant with respect to the generator.</p>
+
+<p><strong>Connecting the notation to the two networks.</strong> Here, $q_\phi(y=1\mid x)=D_\phi(x)$ and $q_\phi(y=0\mid x)=1-D_\phi(x)$. For a generated example, whose source label is $y=0$, flipping the label gives:</p>
+
+\[q_\phi^r(0\mid G_\theta(z))=q_\phi(1\mid G_\theta(z))=D_\phi(G_\theta(z)).\]
+
+<p>Thus, maximizing the flipped-label log-probability encourages the generator to make its examples look real. With a fixed source-label distribution $p(y)$, the generated-data contribution is a constant positive multiple of $\mathbb{E}<em>z[\log D</em>\phi(G_\theta(z))]$. This explains its connection to the non-saturating loss. In a VAE, the roles are different: $q_\phi(z\mid x)$ infers a latent code, while $p_\theta(x\mid z)$ describes observations given that code.</p>
 
 <h3 id="vaes-vs-gans">VAEs vs GANs</h3>
 
 <ul>
-  <li><strong>VAE reconstruction:</strong> Predict the observation <d-math>x</d-math> given an inferred latent code <d-math>z</d-math>.</li>
-  <li><strong>GAN discrimination:</strong> Predict the source label <d-math>y</d-math> given an observed or generated example <d-math>x</d-math>.</li>
+  <li><strong>VAE reconstruction:</strong> Predict the observation $x$ given an inferred latent code $z$.</li>
+  <li><strong>GAN discrimination:</strong> Predict the source label $y$ given an observed or generated example $x$.</li>
 </ul>
 
 <p>Side-by-side</p>
@@ -501,7 +727,7 @@ q_\phi^r(y\mid x) = q_\phi(1-y\mid x)
   </figcaption>
 </figure>
 
-<p>Note the asymmetry in KL divergence minimization: GANs minimize <d-math>\text{KL}(P_\theta\|Q)</d-math> where VAEs minimize <d-math>\text{KL}(Q\|P_\theta)</d-math>.</p>
+<p><strong>Important distinction:</strong> the original minimax GAN, with an optimal discriminator, is associated with Jensen–Shannon divergence, not simply reverse KL. A VAE optimizes an ELBO. Forward- and reverse-KL behavior is useful intuition, but should not be presented as the exact objective of each model.</p>
 
 <h3 id="mode-covering-vs-mode-choosing">Mode Covering vs Mode Choosing</h3>
 
@@ -511,11 +737,15 @@ q_\phi^r(y\mid x) = q_\phi(1-y\mid x)
 
 <p>One way to conceptualize this is through their training. A GAN’s generator gets to choose which images it sends to the discriminator; once it has learned which images best fool the discriminator, why branch out to represent rarer data? VAEs, however, are evaluated based on their ability to reconstruct every image in the training data, encouraging them to represent the entire distribution rather than concentrate on a few modes.</p>
 
+<p><strong>Correction to the interpretation below.</strong> The following forward- and reverse-KL comparison is a general explanation of fitting distributions; it is not an exact statement of the standard VAE and GAN objectives. In the two bullets, interpret $Q$ as the data distribution and $P_\theta$ as a model distribution over observations. Do not confuse this $Q$ with the VAE encoder distribution $q_\phi(z\mid x)$, which is a distribution over latent variables.</p>
+
+<p>A <strong>mode</strong> is a region of high probability. A model with limited flexibility may cover several modes by spreading probability between them, or concentrate on one mode and miss others. These tendencies depend on the objective and the model family. VAE reconstruction encourages accounting for training examples, and GANs can suffer from mode collapse, but neither behavior is guaranteed. Blurriness also depends on the decoder likelihood: a Gaussian decoder with fixed variance uses a squared-error term, which can favor averaged predictions when the reconstruction is uncertain.</p>
+
 <p>This behavior is captured by the asymmetry of the two models’ KL divergence:</p>
 
 <ul>
-  <li><strong>Mode Covering:</strong> Minimizing <d-math>\text{KL}(Q\|P_\theta)</d-math> strongly penalizes assigning little model probability where data occur. A limited model may spread probability across several modes, including low-density regions between them.</li>
-  <li><strong>Mode Choosing:</strong> Minimizing <d-math>\text{KL}(P_\theta\|Q)</d-math> strongly penalizes placing model probability where the data density is small. A limited model may concentrate on one mode and miss others.</li>
+  <li><strong>Mode Covering:</strong> Minimizing $\text{KL}(Q|P_\theta)$ strongly penalizes assigning little model probability where data occur. A limited model may spread probability across several modes, including low-density regions between them.</li>
+  <li><strong>Mode Choosing:</strong> Minimizing $\text{KL}(P_\theta|Q)$ strongly penalizes placing model probability where the data density is small. A limited model may concentrate on one mode and miss others.</li>
 </ul>
 
 <figure id="early-stopping" class="l-body-outset">
@@ -528,6 +758,8 @@ q_\phi^r(y\mid x) = q_\phi(1-y\mid x)
     <em>Figure from the Lecture 14 slides.</em>
   </figcaption>
 </figure>
+
+<p><strong>How to read the summary below.</strong> “Mode covering” and “mode choosing” are useful descriptions of possible behavior, rather than defining properties of every VAE or GAN. Both sample quality and sample diversity should be evaluated when comparing trained models.</p>
 
 <h3 id="what-to-remember">What to Remember</h3>
 
@@ -548,7 +780,6 @@ q_\phi^r(y\mid x) = q_\phi(1-y\mid x)
     <em>Figure from the Lecture 14 slides.</em>
   </figcaption>
 </figure>
-
  </d-article>
 
       <d-appendix>

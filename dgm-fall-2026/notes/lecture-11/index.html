@@ -61,6 +61,15 @@
               
               {
                 "editor": "Zhixian He"
+              },
+              
+              {
+                "editor": "Shaolun Xu"
+              },
+              
+              {
+                "editor": "Sishen Liu",
+                "editorURL": "https://github.com/Stonelss2023"
               }
               
             ],
@@ -206,6 +215,14 @@ g_t = \frac{1}{B}\sum_{i=1}^{B}
 
 <p>Larger batches generally produce more stable gradient estimates and can take advantage of parallel computation on GPUs. However, they require more memory and may provide fewer parameter updates per epoch.</p>
 
+<p><strong>Practical tip: choosing a batch size.</strong> The slides list typical minibatch sizes of 32, 64, 128, 256, 512 and 1024, and give three rules of thumb <d-cite key="raschka2018model"></d-cite>:</p>
+
+<ul>
+  <li><strong>Powers of 2.</strong> This is mostly convention. GPU memory and compute kernels are organized in power-of-2 blocks, so these sizes can map onto the hardware a little more efficiently. In practice the speed difference to a nearby size is often small, so it is not worth tuning closely.</li>
+  <li><strong>Use the largest batch your GPU memory allows.</strong> Larger batches use the parallel hardware better and give less noisy gradients. If you make the batch much larger, revisit the learning rate (Section 2.3).</li>
+  <li><strong>Make the batch size proportional to the number of classes.</strong> Each minibatch should contain examples of every class. Otherwise the gradient of a single step can be dominated by a few classes. A batch of 32 is fine for 10 classes, but too small for 1,000.</li>
+</ul>
+
 <h3 id="23-relationship-between-batch-size-and-learning-rate">2.3 Relationship Between Batch Size and Learning Rate</h3>
 
 <p>Batch size and learning rate are closely related. When the batch size increases, the gradient estimate often becomes less noisy, which may allow a larger learning rate.</p>
@@ -253,7 +270,7 @@ g_t = \frac{1}{B}\sum_{i=1}^{B}
 
 <h3 id="34-cyclical-learning-rates">3.4 Cyclical Learning Rates</h3>
 
-<p>Cyclical learning rate schedules periodically increase and decrease the learning rate between predefined bounds.</p>
+<p>Cyclical learning rate schedules periodically increase and decrease the learning rate between predefined bounds <d-cite key="smith2017cyclical"></d-cite>.</p>
 
 <p>The purpose is to allow the optimizer to explore different regions of the loss surface instead of continuously decreasing the step size.</p>
 
@@ -261,7 +278,7 @@ g_t = \frac{1}{B}\sum_{i=1}^{B}
 
 <h3 id="35-cosine-annealing">3.5 Cosine Annealing</h3>
 
-<p>Cosine annealing decreases the learning rate following a cosine-shaped curve:</p>
+<p>Cosine annealing decreases the learning rate following a cosine-shaped curve <d-cite key="loshchilov2017sgdr"></d-cite>:</p>
 <d-math block="">
 \eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max}-\eta_{\min})\left(1+\cos\left(\frac{\pi t}{T}\right)\right)
 </d-math>
@@ -278,7 +295,24 @@ g_t = \frac{1}{B}\sum_{i=1}^{B}
 \eta_t = \eta_{\max}\frac{t}{T_w}
 </d-math>
 <p>for <d-math>0 \leq t \leq T_w</d-math>, where <d-math>T_w</d-math> is the number of warmup steps.
-Warmup can help prevent unstable parameter updates at the beginning of training, particularly when using large batch sizes.</p>
+Warmup can help prevent unstable parameter updates at the beginning of training, particularly when using large batch sizes <d-cite key="goyal2017"></d-cite>.</p>
+
+<figure id="figure-lr-schedules" class="l-body-outset">
+  <div class="row">
+    <div class="col three">
+      <img src="/dgm-fall-2026/assets/img/notes/lecture-11/lr-schedules.svg" alt="Four learning rate curves plotted against training step: a smooth exponential decay, a staircase step decay, a cosine curve falling to zero, and a warmup ramp followed by a cosine decay." />
+    </div>
+  </div>
+  <figcaption>
+    <strong>The schedules of this section, on one axis.</strong>
+    Exponential decay gives up the large learning rate quickly, step decay holds it and
+    then drops, and cosine annealing stays high longer before falling to near zero.
+    Warmup is the only one that does not start at full rate: it climbs over the first few
+    hundred steps, which is what keeps the earliest updates from destabilizing training.
+    Inverse time decay is close in shape to exponential decay, and cyclical schedules
+    oscillate between bounds rather than decreasing, so neither is drawn here.
+  </figcaption>
+</figure>
 
 <p>After warmup, another learning rate schedule, such as cosine annealing, is often applied.</p>
 
@@ -318,10 +352,10 @@ Warmup can help prevent unstable parameter updates at the beginning of training,
         <span class="n">optimizer</span><span class="p">.</span><span class="n">step</span><span class="p">()</span>
 
     <span class="n">scheduler</span><span class="p">.</span><span class="n">step</span><span class="p">()</span>
-    <span class="k">print</span><span class="p">(</span><span class="sa">f</span><span class="s">"Epoch </span><span class="si">{</span><span class="n">epoch</span> <span class="o">+</span> <span class="mi">1</span><span class="si">}</span><span class="s">: LR = </span><span class="si">{</span><span class="n">scheduler</span><span class="p">.</span><span class="n">get_last_lr</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="p">.</span><span class="mi">5</span><span class="n">f</span><span class="si">}</span><span class="s">"</span><span class="p">)</span>
+    <span class="k">print</span><span class="p">(</span><span class="sa">f</span><span class="s">"After epoch </span><span class="si">{</span><span class="n">epoch</span> <span class="o">+</span> <span class="mi">1</span><span class="si">}</span><span class="s">: next LR = </span><span class="si">{</span><span class="n">scheduler</span><span class="p">.</span><span class="n">get_last_lr</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="p">.</span><span class="mi">5</span><span class="n">f</span><span class="si">}</span><span class="s">"</span><span class="p">)</span>
 </code></pre></div></div>
 
-<p>In this example, the learning rate starts at 0.1 and decreases by a factor of 0.5 every 10 epochs. The <code class="language-plaintext highlighter-rouge">scheduler.step()</code> method is called after the training updates for each epoch.</p>
+<p>In this example, the learning rate starts at 0.1 and decreases by a factor of 0.5 every 10 epochs. The <code class="language-plaintext highlighter-rouge">scheduler.step()</code> method is called after the training updates for each epoch, so <code class="language-plaintext highlighter-rouge">get_last_lr()</code> at that point already reports the learning rate for the <em>next</em> epoch (e.g., it first prints 0.05 after epoch 10).</p>
 
 <p>PyTorch also provides other schedulers, such as <code class="language-plaintext highlighter-rouge">StepLR</code>, <code class="language-plaintext highlighter-rouge">ExponentialLR</code>, and <code class="language-plaintext highlighter-rouge">CosineAnnealingLR</code>.</p>
 
@@ -355,9 +389,8 @@ Warmup can help prevent unstable parameter updates at the beginning of training,
 
 <p>A common formulation is:</p>
 <d-math block="">
-v_t = \mu v_{t-1} + g_t
-</d-math>
-<d-math block="">
+v_t = \mu v_{t-1} + g_t,
+\qquad
 \theta_{t+1} = \theta_t - \eta v_t
 </d-math>
 <p>where:</p>
@@ -381,7 +414,7 @@ v_t = \mu v_{t-1} + g_t
   </li>
 </ul>
 
-<p>Momentum reduces oscillations by combining gradient information across iterations. In a narrow valley, gradient components pointing across the valley tend to cancel, while components pointing along the valley accumulate.</p>
+<p>Momentum reduces oscillations by combining gradient information across iterations <d-cite key="polyak1964"></d-cite>. In a narrow valley, gradient components pointing across the valley tend to cancel, while components pointing along the valley accumulate.</p>
 
 <p>This allows the optimizer to move more efficiently toward the minimum.</p>
 
@@ -450,7 +483,7 @@ explains the buffer and learning-rate conventions.</p>
 
 <h3 id="44-nesterov-momentum">4.4 Nesterov Momentum</h3>
 
-<p>Nesterov Accelerated Gradient (NAG) is an extension of classical momentum that uses a look-ahead strategy to improve the direction of parameter updates.</p>
+<p>Nesterov Accelerated Gradient (NAG) is an extension of classical momentum that uses a look-ahead strategy to improve the direction of parameter updates <d-cite key="nesterov1983,sutskever2013"></d-cite>.</p>
 
 <p>In classical momentum, the optimizer combines the current gradient with accumulated information from previous iterations. However, the gradient is evaluated at the current parameter position.</p>
 
@@ -459,10 +492,8 @@ explains the buffer and learning-rate conventions.</p>
 <p>Using the parameter-displacement formulation, the update can be written as:</p>
 
 <d-math block="">
-v_t = \mu v_{t-1} + \eta \nabla_\theta L(\theta_t - \mu v_{t-1})
-</d-math>
-
-<d-math block="">
+v_t = \mu v_{t-1} + \eta \nabla_\theta L(\theta_t - \mu v_{t-1}),
+\qquad
 \theta_{t+1} = \theta_t - v_t
 </d-math>
 
@@ -512,7 +543,7 @@ v_t = \mu v_{t-1} + \eta \nabla_\theta L(\theta_t - \mu v_{t-1})
 
 <h3 id="45-gradient-clipping">4.5 Gradient Clipping</h3>
 
-<p>Gradient clipping is a technique used to prevent excessively large gradients from causing unstable parameter updates during neural network training.</p>
+<p>Gradient clipping is a technique used to prevent excessively large gradients from causing unstable parameter updates during neural network training <d-cite key="pascanu2013"></d-cite>.</p>
 
 <p>Deep neural networks can sometimes experience exploding gradients, especially when gradients are propagated through many layers or time steps. Large gradients may cause the optimizer to take excessively large steps, leading to unstable training.</p>
 
@@ -585,9 +616,99 @@ g_{\text{clipped}} = \frac{5}{10}(6,8)=(3,4)
 
 <p>These methods can improve training efficiency and reduce the need for manually tuning a single learning rate.</p>
 
+<h3 id="511-why-not-just-use-newtons-method">5.1.1 Why Not Just Use Newton’s Method?</h3>
+
+<p>As discussed in slide 32, Newton’s method uses second-order curvature information to guide parameter updates. Quasi-Newton methods approximate this curvature information instead of explicitly computing the full Hessian. Both approaches aim to take more informed optimization steps than ordinary gradient descent.</p>
+
+<p>For a neural network with <d-math>p</d-math> parameters, the Hessian is a matrix of second-order partial derivatives of the loss with respect to the parameters:</p>
+
+<d-math block="">
+H=\nabla_{\theta}^{2}\mathcal{L}
+\in\mathbb{R}^{p\times p}.
+</d-math>
+
+<p>The main limitation is computational cost. Storing a dense Hessian requires <d-math>O(p^2)</d-math> memory, while conventional dense matrix inversion requires <d-math>O(p^3)</d-math> computation.</p>
+
+<p>These costs become prohibitive when neural networks contain millions or billions of parameters.</p>
+
+<p>Consequently, deep learning predominantly relies on first-order optimization methods, such as SGD, momentum, and Adam. Adaptive learning rates aim to obtain some of the benefits of second-order optimization, such as per-parameter scaling, without explicitly constructing and inverting the full Hessian.</p>
+
+<h3 id="512-adaptive-learning-rates-using-local-gains">5.1.2 Adaptive Learning Rates Using Local Gains</h3>
+
+<p>Slides 33-35 introduce the following rules of thumb for adapting the learning rate:</p>
+
+<ul>
+  <li>Decrease the learning rate when the gradient changes direction.</li>
+  <li>Increase the learning rate when the gradient remains consistent.</li>
+</ul>
+
+<p><strong>Step 1: Define a local gain for each weight.</strong></p>
+
+<p>Assign each weight <d-math>w_{i,j}</d-math> a local gain <d-math>g_{i,j}</d-math>, initialized to 1.</p>
+
+<p>The gradient-based step is</p>
+
+<d-math block="">
+\Delta w_{i,j}
+:=
+\eta\cdot g_{i,j}\cdot
+\frac{\partial\mathcal{L}}{\partial w_{i,j}}.
+</d-math>
+
+<p>Here:</p>
+
+<ul>
+  <li>
+    <d-math>\eta</d-math>
+    <p>is the global learning rate.</p>
+  </li>
+  <li>
+    <d-math>g_{i,j}</d-math>
+    <p>is the local gain associated with an individual weight.</p>
+  </li>
+  <li>
+    <d-math>\eta g_{i,j}</d-math>
+    <p>is the effective learning rate for that weight.</p>
+  </li>
+</ul>
+
+<p>Using the gradient descent convention, the actual weight update is</p>
+
+<d-math block="">
+w_{i,j}(t+1)=w_{i,j}(t)-\Delta w_{i,j}.
+</d-math>
+
+<p>The gradient direction for an individual weight can be assessed by comparing the signs of its gradients at consecutive iterations.</p>
+
+<p><strong>Step 2: Adapt the local gain based on the gradient direction.</strong></p>
+
+<p>If the gradient direction remains consistent, increase the local gain:</p>
+
+<d-math block="">
+g_{i,j}(t)
+:=
+g_{i,j}(t-1)+\beta.
+</d-math>
+
+<p>Otherwise, decrease the local gain:</p>
+
+<d-math block="">
+g_{i,j}(t)
+:=
+g_{i,j}(t-1)(1-\beta).
+</d-math>
+
+<p>Here, <d-math>\beta</d-math> controls the amount of adjustment. For <d-math>0&lt;\beta&lt;1</d-math>, the first rule increases the gain additively, while the second decreases it multiplicatively.</p>
+
+<p>The intuition is that consistent gradients suggest that larger steps may be useful in that direction. Changing gradient directions may indicate oscillation, so reducing the effective learning rate can help dampen the updates.</p>
+
+<p>Unlike a global learning rate schedule, this approach allows different weights to have different effective learning rates.</p>
+
+<p>This local-gain strategy illustrates the motivation for adaptive optimization methods before introducing RMSProp and Adam.</p>
+
 <h3 id="52-adagrad">5.2 AdaGrad</h3>
 
-<p>AdaGrad adapts the learning rate using the accumulated squared gradients.</p>
+<p>AdaGrad adapts the learning rate using the accumulated squared gradients <d-cite key="duchi2011"></d-cite>.</p>
 
 <p>Let <d-math>g_t</d-math> be the gradient at iteration <d-math>t</d-math>. The accumulated squared gradient is</p>
 <d-math block="">
@@ -605,7 +726,7 @@ G_t = G_{t-1} + g_t^2
 
 <h3 id="53-rmsprop">5.3 RMSProp</h3>
 
-<p>RMSProp addresses AdaGrad’s continuously decreasing learning rates by using an exponential moving average of squared gradients.</p>
+<p>RMSProp addresses AdaGrad’s continuously decreasing learning rates by using an exponential moving average of squared gradients <d-cite key="tieleman2012"></d-cite>.</p>
 <d-math block="">
 s_t = \beta s_{t-1} + (1-\beta)g_t^2
 </d-math>
@@ -619,7 +740,7 @@ s_t = \beta s_{t-1} + (1-\beta)g_t^2
 
 <h3 id="54-adam-optimizer">5.4 Adam Optimizer</h3>
 
-<p>Adam stands for Adaptive Moment Estimation. It combines ideas from momentum and adaptive learning rates.</p>
+<p>Adam stands for Adaptive Moment Estimation. It combines ideas from momentum and adaptive learning rates <d-cite key="kingma2015adam"></d-cite>.</p>
 
 <p>Adam maintains two moving averages:</p>
 
@@ -628,16 +749,14 @@ s_t = \beta s_{t-1} + (1-\beta)g_t^2
   <li>The second moment estimates the average squared gradient.</li>
 </ul>
 <d-math block="">
-m_t = \beta_1 m_{t-1} + (1-\beta_1)g_t
-</d-math>
-<d-math block="">
+m_t = \beta_1 m_{t-1} + (1-\beta_1)g_t,
+\qquad
 v_t = \beta_2 v_{t-1} + (1-\beta_2)g_t^2
 </d-math>
 <p>Because both moving averages are initialized at zero, Adam applies bias correction:</p>
 <d-math block="">
-\hat{m}_t = \frac{m_t}{1-\beta_1^t}
-</d-math>
-<d-math block="">
+\hat{m}_t = \frac{m_t}{1-\beta_1^t},
+\qquad
 \hat{v}_t = \frac{v_t}{1-\beta_2^t}
 </d-math>
 <p>The parameter update is</p>
@@ -776,6 +895,44 @@ the <a href="https://docs.pytorch.org/docs/stable/generated/torch.optim.Adam.htm
 
 <p>Adam is widely used in deep learning because it combines adaptive parameter updates with momentum-like behavior.</p>
 
+<h3 id="57-many-more-variants-adamw-and-lars">5.7 Many More Variants: AdamW and LARS</h3>
+
+<p>Adam is the base of a large family of optimizers. The slides point to two variants that are widely used.</p>
+
+<p><strong>AdamW: Adam with decoupled weight decay</strong> <d-cite key="loshchilov2019decoupled"></d-cite>. With plain SGD, adding an L2 penalty <d-math>\frac{\lambda}{2}\|\theta\|^2</d-math> to the loss is the same as weight decay: each step shrinks every weight by the same factor. With Adam it is not. The penalty’s gradient <d-math>\lambda\theta</d-math> is added to the gradient <em>before</em> Adam divides by <d-math>\sqrt{\hat{v}_t}</d-math>. Weights with large past gradients are therefore regularized less than weights with small ones, which is usually not what we intended. AdamW applies the decay directly to the weights, outside the adaptive scaling:</p>
+
+<d-math block="">
+\theta_{t+1} = \theta_t - \eta \left( \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon} + \lambda\, \theta_t \right).
+</d-math>
+
+<p>Every weight now decays at the same rate, whatever its gradient history. In PyTorch this is <code class="language-plaintext highlighter-rouge">torch.optim.AdamW</code>; the <code class="language-plaintext highlighter-rouge">weight_decay</code> argument of <code class="language-plaintext highlighter-rouge">torch.optim.Adam</code> is the coupled L2 version.</p>
+
+<p><strong>LARS: Layer-wise Adaptive Rate Scaling</strong> <d-cite key="you2017large"></d-cite> targets very large batches (Section 2.3). Instead of one global learning rate, it gives each layer its own, scaled by the ratio of that layer’s weight norm to its gradient norm, so that no single layer takes steps that are too large relative to its weights.</p>
+
+<p><strong>Switching optimizers in PyTorch.</strong> All optimizers in <code class="language-plaintext highlighter-rouge">torch.optim</code> share the interface we have used for vanilla SGD (<code class="language-plaintext highlighter-rouge">zero_grad()</code>, <code class="language-plaintext highlighter-rouge">step()</code>), so changing the optimizer is a one-line change:</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">optimizer</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">optim</span><span class="p">.</span><span class="n">SGD</span><span class="p">(</span><span class="n">model</span><span class="p">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">momentum</span><span class="o">=</span><span class="mf">0.9</span><span class="p">)</span>
+<span class="c1"># or
+</span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">optim</span><span class="p">.</span><span class="n">Adam</span><span class="p">(</span><span class="n">model</span><span class="p">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.0001</span><span class="p">)</span>
+</code></pre></div></div>
+
+<p>The slide adds a reminder: <strong>save the optimizer state</strong> when you use momentum or Adam. These optimizers keep running averages (<d-math>v_t</d-math>, or <d-math>m_t</d-math> and <d-math>v_t</d-math>) for every parameter. If you save only the model weights and resume training, these averages restart from zero, and the first steps after resuming behave differently from the original run. Save <code class="language-plaintext highlighter-rouge">optimizer.state_dict()</code> together with the model and scheduler, as shown in Section 3.8.</p>
+
+<h3 id="58-optimization-is-not-a-settled-science">5.8 Optimization Is Not a Settled Science</h3>
+
+<p>The lecture closed this part with a caution. Adam is the default optimizer in deep learning, but it is not known to be the best one. Orabona describes the usual practice <d-cite key="orabona2020adam"></d-cite>. Adam does not always give the best performance, but with its default hyperparameters it gives close to the best on most problems. So researchers who try new architectures usually keep the optimizer fixed, and the optimizer they keep is Adam.</p>
+
+<p>This creates a feedback loop. Architectures and training recipes that work well with Adam are the ones that get published and reused. Those that work poorly with Adam are dropped, even if another optimizer would have trained them well. The title of the blog post states the hypothesis: neural networks may have <em>evolved</em> to make Adam the best optimizer. If so, “Adam works best” is partly a fact about which models we have chosen to build, not only about Adam.</p>
+
+<p>The practical lesson: treat the optimizer as a modeling choice to test, not a fixed part of the pipeline. Compare SGD with momentum and Adam/AdamW when you can (Section 5.5), and keep in mind that results reported with one optimizer may not transfer to another.</p>
+
+<h2 id="6-reproducibility">6. Reproducibility</h2>
+
+<p>Every choice in this lecture changes the model you end up with. Batch size, the schedule and its hyperparameters, momentum, the clipping threshold, the optimizer and its betas, the length of warmup, and the random seed all move the final numbers, and none of them is visible in an architecture diagram.</p>
+
+<p>This is why a results table alone cannot be reproduced. Two groups can implement the same architecture, train on the same data, and report different accuracies because one warmed up for 500 steps and the other did not. The training details are not an appendix to the method; for optimization they largely are the method.</p>
+
+<p>The practical standard is the one set by papers that report the full recipe. The ResNet paper <d-cite key="he2016resnet"></d-cite> specifies batch size, the initial learning rate and the exact points at which it drops, weight decay, momentum, and the initialization scheme, which is why its results could be reproduced and built on. When writing up your own experiments, report the same list.</p>
  </d-article>
 
       <d-appendix>

@@ -1,0 +1,664 @@
+<!doctype html>
+<html>
+  <head>
+    <head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="content-language" content="en" />
+  <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+  <title>
+    STAT 453 | Lecture 22: Parameter-Efficient Fine-tuning: LoRA, Adapters, and Prompting
+  </title>
+  <meta name="description" content="STAT 453 - University of Wisconsin-Madison - Fall 2026
+" />
+
+  <link
+    rel="shortcut icon"
+    href="/dgm-fall-2026/assets/img/favicon.ico"
+  />
+
+  <link rel="stylesheet" href="/dgm-fall-2026/assets/css/main.css" />
+  <link
+    rel="canonical"
+    href="/dgm-fall-2026/notes/lecture-22-aniruddh/"
+  />
+
+  
+  <!-- Load Latex JS -->
+  <script src="https://cdn.jsdelivr.net/npm/latex.js@0.11.1/dist/latex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/latex.js@0.11.1/dist/latex.component.js"></script>
+  
+</head>
+
+    <script src="/dgm-fall-2026/assets/js/distillpub/template.v2.js"></script>
+    <script src="/dgm-fall-2026/assets/js/distillpub/transforms.v2.js"></script>
+  </head>
+
+  <d-front-matter>
+    <script type="text/json">
+      {
+            "title": "Lecture 22: Parameter-Efficient Fine-tuning: LoRA, Adapters, and Prompting",
+            "description": "Adapting a big pretrained model cheaply: adapters, LoRA, soft prompts, and retrieval, followed by the lecture's open questions on open vs. closed AI, evaluation, and trust.",
+            "published": "November 24, 2026",
+            "lecturers": [
+              
+              {
+                "lecturer": "Ben Lengerich",
+                "lecturerURL": "https://adaptinfer.org"
+              }
+              
+            ],
+            "authors": [
+              
+              {
+                "author": "Aniruddh Eramangalath"
+              }
+              
+            ],
+            "editors": [
+              
+            ],
+            "katex": {
+              "delimiters": [
+                {
+                  "left": "$",
+                  "right": "$",
+                  "display": false
+                },
+                {
+                  "left": "$$",
+                  "right": "$$",
+                  "display": true
+                }
+              ]
+            }
+          }
+    </script>
+  </d-front-matter>
+
+  <body>
+    <header class="site-header">
+  <div class="wrapper">
+    <span class="site-title">
+      <a class="page-link" href="https://adaptinfer.org/dgm-fall-2026/"
+        >STAT 453</a
+      >
+    </span>
+
+    <nav class="site-nav">
+      <input type="checkbox" id="nav-trigger" class="nav-trigger" />
+      <label for="nav-trigger">
+        <span class="menu-icon">
+          <svg viewBox="0 0 18 15" width="18px" height="15px">
+            <path
+              fill="#424242"
+              d="M18,1.484c0,0.82-0.665,1.484-1.484,1.484H1.484C0.665,2.969,0,2.304,0,1.484l0,0C0,0.665,0.665,0,1.484,0 h15.031C17.335,0,18,0.665,18,1.484L18,1.484z"
+            />
+            <path
+              fill="#424242"
+              d="M18,7.516C18,8.335,17.335,9,16.516,9H1.484C0.665,9,0,8.335,0,7.516l0,0c0-0.82,0.665-1.484,1.484-1.484 h15.031C17.335,6.031,18,6.696,18,7.516L18,7.516z"
+            />
+            <path
+              fill="#424242"
+              d="M18,13.516C18,14.335,17.335,15,16.516,15H1.484C0.665,15,0,14.335,0,13.516l0,0 c0-0.82,0.665-1.484,1.484-1.484h15.031C17.335,12.031,18,12.696,18,13.516L18,13.516z"
+            />
+          </svg>
+        </span>
+      </label>
+
+      <div class="trigger">
+        <a class="page-link" href="/dgm-fall-2026/logistics/"
+          >logistics</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/lectures/"
+          >lectures</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/notes/">notes</a>
+        <a class="page-link" href="/dgm-fall-2026/calendar/"
+          >calendar</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/homework/"
+          >homework</a
+        >
+        <a class="page-link" href="/dgm-fall-2026/project/">project</a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+
+    <div class="page-content">
+      <d-title>
+        <h1>Lecture 22: Parameter-Efficient Fine-tuning: LoRA, Adapters, and Prompting</h1>
+        <p>Adapting a big pretrained model cheaply: adapters, LoRA, soft prompts, and retrieval, followed by the lecture's open questions on open vs. closed AI, evaluation, and trust.</p>
+      </d-title>
+
+      <d-byline></d-byline>
+
+      <d-article> <p><strong>Scope.</strong> These notes follow Lecture 22, “Adapting Big Models, and Some Opinions” (November 24, 2026). Part 1 is technical: parameter-efficient fine-tuning and retrieval. Part 2 collects the lecture’s opinion and discussion material; positions attributed to the lecturer are marked as such. This material was announced as not on the final exam, and HW5 Part C implements LoRA.</p>
+
+<h2 id="1-why-not-just-fine-tune-everything">1. Why not just fine-tune everything?</h2>
+
+<p>Training a model with Adam in mixed precision requires storing, for every parameter, the weight itself, its gradient, and two optimizer moments. For a 7B-parameter model:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Method</th>
+      <th>Memory per parameter</th>
+      <th>Memory to train (7B)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Full fine-tuning (Adam, mixed precision)</td>
+      <td>$\approx$ 16 bytes</td>
+      <td>$\approx$ 112 GB</td>
+    </tr>
+    <tr>
+      <td>LoRA (base frozen in bf16)</td>
+      <td>$\approx$ 2 bytes</td>
+      <td>$\approx$ 14 GB</td>
+    </tr>
+    <tr>
+      <td>QLoRA (base frozen in 4 bits)</td>
+      <td>$\approx$ 0.5 bytes</td>
+      <td>$\approx$ 3.5 GB</td>
+    </tr>
+  </tbody>
+</table>
+
+<figure id="memory-7b" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-22/memory-7b.png" alt="Bar chart of training memory for a 7B model: full fine-tuning about 112 GB at 16 bytes per parameter, LoRA about 14 GB at 2 bytes per parameter, QLoRA about 3.5 GB at 0.5 bytes per parameter." />
+  <figcaption>
+    <strong>Figure 1. Training memory for a 7B model.</strong>
+    Full fine-tuning stores weights, gradients, and two Adam moments at mixed precision, roughly 16 bytes per parameter, about 112 GB for a 7B model. Training only a low-rank adapter drops this to about 14 GB, and QLoRA's 4-bit base weights to about 3.5 GB. Original figure computed for these notes from the per-parameter costs in the table above.
+  </figcaption>
+</figure>
+
+<p>Memory is only one of three practical problems:</p>
+
+<ul>
+  <li><strong>Memory.</strong> Gradients and Adam state must be kept for every trainable weight.</li>
+  <li><strong>Storage.</strong> Full fine-tuning produces a complete copy of the model for every task or user.</li>
+  <li><strong>Forgetting.</strong> Updating every weight on a small dataset can erase capabilities the base model already had.</li>
+</ul>
+
+<p>There is also a hypothesis that motivates everything below: fine-tuning datasets are small, so the <em>change</em> a task needs is probably small too. PEFT methods are different ways of parameterizing a small change.</p>
+
+<h2 id="2-where-can-the-new-parameters-go">2. Where can the new parameters go?</h2>
+
+<p>All PEFT methods freeze the pretrained weights $W_0$ and train $\lesssim 1\%$ as many parameters, so one frozen base model can serve many small task-specific add-ons. The methods differ in where the trainable part lives:</p>
+
+<ul>
+  <li><strong>Inside the weights:</strong> $W_0 + \Delta W$ with $\Delta W$ low-rank (LoRA).</li>
+  <li><strong>New modules:</strong> small networks inserted into each block (adapters).</li>
+  <li><strong>In the input:</strong> learned virtual tokens (prompt tuning, prefix tuning).</li>
+  <li><strong>A subset of the existing weights:</strong> e.g., only the bias terms (BitFit <d-cite key="benzaken2022bitfit"></d-cite>).</li>
+</ul>
+
+<p>The extreme point of the spectrum is in-context learning (Lecture 19), which trains nothing at all.</p>
+
+<h2 id="3-adapters">3. Adapters</h2>
+
+<p>Adapters <d-cite key="houlsby2019parameter"></d-cite> insert a small bottleneck MLP, with its own residual connection, into each transformer block. The bottleneck projects the hidden state down to a much smaller dimension, applies a nonlinearity, and projects back up.</p>
+
+<p>Two properties matter:</p>
+
+<ul>
+  <li><strong>Near-identity start.</strong> The adapter is initialized so that it starts close to the identity function, so training starts from the pretrained model rather than a perturbed version of it.</li>
+  <li><strong>Strong results, few parameters.</strong> On GLUE, adapters came within 0.4% of full fine-tuning while adding only 3.6% parameters per task.</li>
+</ul>
+
+<p>The cost is structural: adapters are extra layers, so they add latency at inference time, on every forward pass, forever. This is the cost LoRA is designed to avoid.</p>
+
+<h2 id="4-lora-learn-a-low-rank-change-to-each-weight">4. LoRA: learn a low-rank change to each weight</h2>
+
+<p>LoRA <d-cite key="hu2021lora"></d-cite> keeps $W_0$ frozen and learns the update as a product of two small matrices. For a weight matrix $W_0$, the adapted forward pass is</p>
+
+<d-math block="">
+h = W_0 x + \frac{\alpha}{r} B A x,
+</d-math>
+
+<p>where $A$ and $B$ are trainable, the inner dimension $r$ is the <strong>rank</strong>, and $r \ll \min(d, k)$ for a $d \times k$ matrix.</p>
+
+<ul>
+  <li><strong>Hypothesis.</strong> The change a new task requires has low <em>intrinsic rank</em>: a few directions in weight space suffice.</li>
+  <li><strong>Initialization.</strong> $A$ is random and $B = 0$, so $BA = 0$ at the start and training begins exactly at the pretrained model.</li>
+  <li><strong>Scaling.</strong> The factor $\alpha / r$ keeps the size of the update steady as $r$ changes, so rank can be swept without the update’s scale changing with it.</li>
+</ul>
+
+<h3 id="41-counting-lora-parameters">4.1 Counting LoRA parameters</h3>
+
+<p>A full $4096 \times 4096$ matrix has $16{,}777{,}216$ parameters. LoRA trains $r(d + k)$ parameters instead, which grows <em>linearly</em> in $r$ and $d$ rather than quadratically in $d$:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Method</th>
+      <th>Trainable parameters</th>
+      <th>Fraction</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Full fine-tuning</td>
+      <td>16,777,216</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>LoRA, $r = 1$</td>
+      <td>8,192</td>
+      <td>1/2048</td>
+    </tr>
+    <tr>
+      <td>LoRA, $r = 4$</td>
+      <td>32,768</td>
+      <td>1/512</td>
+    </tr>
+    <tr>
+      <td>LoRA, $r = 16$</td>
+      <td>131,072</td>
+      <td>1/128</td>
+    </tr>
+    <tr>
+      <td>LoRA, $r = 64$</td>
+      <td>524,288</td>
+      <td>1/32</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>At GPT-3 scale (175B), LoRA used 10,000$\times$ fewer trainable parameters and 3$\times$ less GPU memory than full fine-tuning.</p>
+
+<figure id="lora-params-vs-rank" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-22/lora-params-vs-rank.png" alt="Line chart of LoRA trainable parameters against rank for one 4096 by 4096 matrix: 8,192 parameters at rank 1 rising linearly to 524,288 at rank 64, versus 16,777,216 for full fine-tuning." />
+  <figcaption>
+    <strong>Figure 2. LoRA's parameter count grows linearly in the rank.</strong>
+    For one $4096 \times 4096$ weight matrix, LoRA trains $r(d + k) = 8192r$ parameters: even rank 64 needs only 524,288, about 3% of the 16,777,216 parameters of the full matrix. Original figure computed for these notes.
+  </figcaption>
+</figure>
+
+<h3 id="42-merging-free-inference">4.2 Merging: free inference</h3>
+
+<figure id="lora-merge" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-22/lora-merge.png" alt="Diagram of LoRA merging: the frozen pretrained weight W0 plus the trained scaled low-rank update alpha over r times BA equals the merged weight that is deployed." />
+  <figcaption>
+    <strong>Figure 3. Merging a LoRA adapter.</strong>
+    After training, the adapter can be folded into the base weight, $W_{\text{merged}} = W_0 + \frac{\alpha}{r} BA$, so the deployed model is a single ordinary weight matrix with no adapter latency. Keeping the adapter separate instead lets one frozen base serve many tasks. Original figure drawn for these notes.
+  </figcaption>
+</figure>
+
+<p>Because $BA$ has the same shape as $W_0$, after training the update can be folded back into the base weights:</p>
+
+<d-math block="">
+W_{\text{merged}} = W_0 + \frac{\alpha}{r} B A.
+</d-math>
+
+<p>The merged model is architecturally identical to the original, produces exactly the same outputs as the unmerged model, and has <strong>no extra inference cost</strong>, unlike adapters. Merging also makes task swapping easy: subtract one task’s $BA$ and add another’s. Alternatively, keep the base unmerged and maintain many small per-user $(A, B)$ pairs against one shared base model.</p>
+
+<h3 id="43-why-does-low-rank-work-and-what-does-it-cost">4.3 Why does low rank work, and what does it cost?</h3>
+
+<ul>
+  <li><strong>Why it works.</strong> The base model already contains the features; a task mostly needs a small change in direction, so even $r = 1$ was competitive when adapting GPT-3. Rank $r$ acts as a capacity knob, analogous to an adapter’s bottleneck width.</li>
+  <li><strong>What it costs.</strong> On harder targets such as code and math, LoRA <em>learns less</em> than full fine-tuning, and <em>forgets less</em> of what the base model could do <d-cite key="biderman2024lora"></d-cite>. These are two sides of the same constraint.</li>
+  <li><strong>A caveat on the story.</strong> The weight changes produced by full fine-tuning have 10–100$\times$ higher rank than typical LoRA updates, so low rank is an approximation, not a description of what full fine-tuning does.</li>
+</ul>
+
+<p>The practical consequence for evaluation (and for HW5): measure both sides, e.g., the loss on the target distribution you trained on (Austen) against the loss on a distribution you did not train on (Shakespeare), to see learning and forgetting separately. QLoRA <d-cite key="dettmers2023qlora"></d-cite> pushes the memory savings further by freezing the base in 4-bit precision.</p>
+
+<h2 id="5-from-hard-prompts-to-soft-prompts">5. From hard prompts to soft prompts</h2>
+
+<p>A <strong>hard prompt</strong> is made of real tokens (“Classify the sentiment: …”), chosen by hand or by search; nothing is trained. <strong>Prompt tuning</strong> <d-cite key="lester2021power"></d-cite> instead prepends $k$ <em>learned</em> vectors to the input embeddings:</p>
+
+<ul>
+  <li>The vectors need not correspond to any real word.</li>
+  <li>They are trained by gradient descent with the model frozen.</li>
+  <li>The parameter count is tiny: $k \times d$, e.g., $20 \times 4096 = 81{,}920$ parameters for the whole model.</li>
+  <li>Prompt tuning becomes competitive with full fine-tuning once models reach billions of parameters.</li>
+</ul>
+
+<p><strong>Prefix tuning</strong> <d-cite key="li2021prefix"></d-cite> goes further and learns keys and values at <em>every</em> layer, rather than vectors only at the input, at the cost of longer attention throughout the network.</p>
+
+<h2 id="6-comparing-the-options">6. Comparing the options</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Method</th>
+      <th>What is trained</th>
+      <th>Extra inference cost</th>
+      <th>Merge into $W_0$?</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Full fine-tuning</td>
+      <td>Every weight</td>
+      <td>None</td>
+      <td>n/a (a new model)</td>
+    </tr>
+    <tr>
+      <td>BitFit</td>
+      <td>Bias terms only</td>
+      <td>None</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Adapters</td>
+      <td>Small MLPs in each block</td>
+      <td>Extra layers (latency)</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>LoRA</td>
+      <td>Low-rank $B, A$ per weight matrix</td>
+      <td>None once merged</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Prompt tuning</td>
+      <td>$k$ input embeddings</td>
+      <td>$k$ extra tokens</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Prefix tuning</td>
+      <td>Keys/values at every layer</td>
+      <td>Longer attention</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>In-context learning</td>
+      <td>Nothing</td>
+      <td>A long prompt</td>
+      <td>n/a</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="7-fine-tune-or-retrieve">7. Fine-tune or retrieve?</h2>
+
+<p>Retrieval-augmented generation (RAG) <d-cite key="lewis2020retrieval"></d-cite> changes the <em>context</em>, not the weights. The lecture’s rule of thumb:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Retrieve (RAG)</th>
+      <th>Fine-tune (e.g., LoRA)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Facts that change or must be cited</td>
+      <td>Behavior, style, format</td>
+    </tr>
+    <tr>
+      <td>Private documents, recent events</td>
+      <td>Domain skills and vocabulary</td>
+    </tr>
+    <tr>
+      <td>Update by editing the document store</td>
+      <td>Update by training again</td>
+    </tr>
+    <tr>
+      <td>No training; weights unchanged</td>
+      <td>Cheap to serve once merged</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Often the answer is both: a fine-tuned model that is good at using retrieved documents.</p>
+
+<p><strong>Part 1 summary.</strong> Freeze the big model and train a small add-on ($\lesssim 1\%$ of parameters). Adapters add bottleneck modules and inference latency. LoRA learns $h = W_0 x + \frac{\alpha}{r} BAx$ with $B = 0$ at initialization and merges into $W_0$ for free. Prompt and prefix tuning learn vectors in the input or at every layer. The standing trade-off is that PEFT learns less and forgets less, so evaluate both. RAG changes the context, not the weights.</p>
+
+<hr />
+
+<h2 id="8-part-2-opinions-and-open-questions">8. Part 2: Opinions and open questions</h2>
+
+<p>The second half of the lecture is a set of semi-technical questions without settled answers: in practice, should you prompt, retrieve, or fine-tune? Which skills last? Open vs. closed: who gets to build and adapt AI? And what society and institutions do we want to build?</p>
+
+<h3 id="81-moral-lenses">8.1 Moral lenses</h3>
+
+<p>Four lenses were used throughout the discussion:</p>
+
+<ul>
+  <li><strong>Consequences:</strong> who benefits, and who bears the cost?</li>
+  <li><strong>Consent and rights:</strong> what did the people affected agree to?</li>
+  <li><strong>Responsibility:</strong> if it goes wrong, who answers for it?</li>
+  <li><strong>Character:</strong> what would you be proud to have built?</li>
+</ul>
+
+<h3 id="82-ai-makes-statistical-thinking-more-important">8.2 AI makes statistical thinking more important</h3>
+
+<p>A model can find that patients on a treatment have worse outcomes, but cannot tell you alone whether the treatment <em>causes</em> harm (sicker patients get treated). It can find a shortcut that scores well on the test set, but cannot tell you whether the shortcut survives a new site or an intervention, or whether the data were a biased sample. The better models get at finding patterns, the more it matters to know which patterns mean something you want to encode.</p>
+
+<h3 id="83-in-practice-climb-one-rung-at-a-time">8.3 In practice: climb one rung at a time</h3>
+
+<figure id="adaptation-ladder" class="l-body-outset">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-22/adaptation-ladder.png" alt="The adaptation ladder: prompt first, then retrieve with RAG, then LoRA, and full fine-tuning only if the lower rungs fail." />
+  <figcaption>
+    <strong>Figure 4. The adaptation ladder.</strong>
+    Try the cheap, reversible rungs first: prompt, then retrieval, then a small adapter, and only then full fine-tuning. Original figure drawn for these notes, after the Lecture 22 slides.
+  </figcaption>
+</figure>
+
+<ol>
+  <li><strong>Prompt</strong> (minutes; nothing trained, Lecture 19).</li>
+  <li><strong>Retrieve</strong> (hours; facts that change, RAG).</li>
+  <li><strong>LoRA</strong> (about a GPU-day; behavior and format; $\lesssim 1\%$ of weights).</li>
+  <li><strong>Full fine-tune</strong> (expensive; new skills, and more forgetting).</li>
+</ol>
+
+<p>The lecturer’s take: most teams reach for fine-tuning one rung too early, and knowledge you need to check and keep current belongs outside the weights. Build the evaluation set <em>before</em> choosing a rung; it outlives every model you try. Move up only when the evaluation shows the lower rung has plateaued.</p>
+
+<h3 id="84-which-skills-get-cheaper-which-get-more-valuable">8.4 Which skills get cheaper, which get more valuable?</h3>
+
+<p>Getting cheaper: writing a model implementation, generating experiments, producing an analysis, writing tests. Getting more valuable: knowing whether it is the right model, designing informative experiments, recognizing a misleading analysis (“diagnose the curves”), and knowing what correctness means. The lecturer’s take: coding agents will write more of the code, but you are still responsible for whether the result is right; use AI coding tools aggressively, but not to skip building your own judgment.</p>
+
+<h3 id="85-old-ideas-keep-coming-back-recurrence-and-looped-transformers">8.5 Old ideas keep coming back: recurrence and looped transformers</h3>
+
+<p>Latent feedback, where position $t$ reads position $t-1$’s hidden state, is recurrence again, and it gives up the parallel training that let transformers replace RNNs (Lecture 18). Architectures cycle; the fundamentals (BPTT, gradient flow, what parallelizes) keep paying off.</p>
+
+<p>A <strong>looped transformer</strong> applies the same block $K$ times: the parameters of one block, the compute of $K$. This is weight sharing again, across depth instead of time, as in an RNN. Training it means backpropagating through $K$ loops of one block, much like BPTT, with the same vanishing/exploding gradient risks; residual paths help. An open question raised in lecture: if a model reasons in loops instead of written tokens, there is no chain of thought to read. Is that worse, or was the text never faithful anyway?</p>
+
+<p><strong>Example: Inkling 2 Mini.</strong> A prelude, loop, and coda: layers 0–5 and 18–23 run once, while the 12-layer core runs 3 times with shared weights, giving 48 layer visits from 24 stored layers. Two different savings should not be confused: mixture-of-experts activates 8 of 128 experts per token (3.4B of 26.4B parameters active), saving compute; looping reuses weights but still pays compute on every pass. Counting all three passes, active parameters per token rise from 3.4B to 5.4B while total parameters stay at 26.4B, because looping revisits the same weights rather than adding new ones. The model otherwise uses familiar parts: residual connections, RMSNorm, SwiGLU feed-forward layers, grouped-query and sliding-window attention.</p>
+
+<p><strong>Parameters or passes?</strong> A bigger model stores more facts and skills but pays full compute on every token, easy or hard, and its memory and serving cost grow with $N$. Looping or thinking longer reuses the same weights, and techniques like chain of thought and best-of-$k$ spend tokens on hard questions (Lecture 21), but no amount of extra compute can recall a fact the model never stored. Since compute grows with the active parameters used per token ($C \approx 6ND$, Lecture 19), looping and longer thinking buy more compute per answer without storing more weights.</p>
+
+<h3 id="86-suppose-an-agent-writes-your-training-run">8.6 Suppose an agent writes your training run</h3>
+
+<p>A coding agent can now write and run an entire training pipeline. Discussion questions from the lecture: Which parts of this course would you still insist on doing, or checking, yourself? Which mistakes might an agent make that a loss curve would reveal? What would you need to see before trusting its result? What should a deep-learning course teach in 2030? And the moral question: if the agent’s model later harms someone, who is responsible: you, the agent, or its vendor?</p>
+
+<h3 id="87-who-builds-ai-closed-vs-open-weights">8.7 Who builds AI? Closed vs. open weights</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Closed (API access)</th>
+      <th>Open weights</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>GPT, Claude, Gemini</td>
+      <td>Llama, Qwen, DeepSeek, Mistral, Gemma</td>
+    </tr>
+    <tr>
+      <td>Usually the strongest models</td>
+      <td>Download, inspect, adapt with LoRA</td>
+    </tr>
+    <tr>
+      <td>Provider controls use, updates, safeguards</td>
+      <td>Results can be reproduced</td>
+    </tr>
+    <tr>
+      <td>Weights cannot be inspected or freely adapted</td>
+      <td>Once released, cannot be recalled</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>PEFT is what makes open weights usable by everyone: QLoRA adapts a 65B model on a single GPU.</p>
+
+<p>Openness is a <strong>spectrum</strong>: API only (query the model); open weights (data usually withheld); data and code too (reproduce the recipe); checkpoints and logs too (study training itself). As an example at the far end, K2-Horizon (Nov 2026) released six fully open models, from a 0.9B dense model to a 375B MoE with 23B active parameters, together with the 22T-token corpus, checkpoints, and training logs. The data matters because you can check memorization and test-set contamination and read real training curves. Discussion: which level of openness answers the safety argument, and which answers the science argument?</p>
+
+<p>The framing question for the whole debate: should the weights of the next frontier model be released openly? Who gains, and who bears the risk? Does your answer change if the model is 10$\times$ more capable? Is training on a closed model’s outputs (distillation) fair game? And who should get to make this decision for everyone else?</p>
+
+<h3 id="88-which-numbers-would-you-trust">8.8 Which numbers would you trust?</h3>
+
+<p>Four checks on any reported number: <strong>Contaminated?</strong> Was the test set in the training data? <strong>Optimized for?</strong> Was the model tuned to this benchmark (Goodhart’s law)? <strong>Comparable?</strong> Same prompts, sampling, hardware, and baselines? <strong>Relevant?</strong> Does it measure your task?</p>
+
+<h3 id="89-accuracy-is-not-correctness">8.9 Accuracy is not correctness</h3>
+
+<ul>
+  <li><strong>Accuracy:</strong> how often is the system right? (e.g., 95% on the test set)</li>
+  <li><strong>Reliability:</strong> when can we expect it to be right? (right on common cases, wrong on rare patients)</li>
+  <li><strong>Verifiability:</strong> can we tell whether <em>this</em> answer is right? (code with tests: errors are cheap to catch)</li>
+</ul>
+
+<p>A 95%-accurate model can be useless, and an 80%-accurate one transformative, if its mistakes are cheap to catch.</p>
+
+<h3 id="810-training-on-model-outputs-help-or-harm">8.10 Training on model outputs: help or harm?</h3>
+
+<p>It <strong>helps</strong> when the output can be checked (math, code with tests; RLVR, Lecture 21), in distillation (a strong teacher trains a small student, Lectures 20–21), and for filling gaps in rare formats, languages, and edge cases. It can <strong>hurt</strong> because maximum likelihood fits the corpus, not the world, so generated errors become targets; because model after model trained on the previous one can lose the rare cases (“model collapse”); and because generated text, once on the web, is hard to filter out. K2-Horizon’s data pipelines generated about 10T tokens of synthetic pretraining data. The lecture’s question: would you rather have more data, or more checked data?</p>
+
+<h3 id="811-can-you-trust-a-reasoning-trace">8.11 Can you trust a reasoning trace?</h3>
+
+<p>There is an unverified claim that a closed model’s visible reasoning does not match how it reaches its answers, possibly so that distillation fails. Independently of that claim, faithfulness (Lecture 21) is a real issue: a written chain of thought need not be the real reason for an answer. This matters for distillation, which does SFT on a stronger model’s outputs: if the trace is not the real process, the student imitates the wrong thing. Two tests were proposed: edit the trace and see whether the answer changes, and distill on traces vs. answers only and compare.</p>
+
+<h3 id="812-opinion-ai-should-show-its-work">8.12 Opinion: AI should show its work</h3>
+
+<p>The lecturer’s position: ask for <strong>artifacts you can check</strong>, not a transcript you have to trust. A chain of thought can leave out what actually drove the answer, disappears when the session ends, and is tied to one model and one provider. Saved rules, mappings, and checks can be read by an expert, argued with, fixed, and reused when you switch models. Evidence from the lecturer’s work at Intelligible: AI analyzes a company’s data and works out rules, mappings, and checks; saved and checked, these let models reproduce all 8 known decisions in a finance pilot on every run, while written instructions alone got 1 to 4.</p>
+
+<h3 id="813-discussion-accurate-or-intelligible-and-what-would-you-refuse">8.13 Discussion: accurate or intelligible? And what would you refuse?</h3>
+
+<p>Model A is 2% more accurate, but nobody can say why it makes any given prediction. Model B is slightly worse, but a domain expert can read and correct it. Which do you deploy? Does the answer change for medical triage, loan approval, or ad ranking? What evidence would make you trust Model A? Is 2% on the test set the right comparison (Goodhart’s law, Lecture 20)? Does the person the model decided about have a right to an explanation they can contest?</p>
+
+<p>Closing exercise: name one thing you could now build with what you learned in this course that you would refuse to build, and why. Which lens did you use (consequences, consent, responsibility, or character)? Does your answer change if someone else would build it anyway, or if your employer asked you to build it?</p>
+
+<h2 id="9-key-takeaways">9. Key takeaways</h2>
+
+<ul>
+  <li>Full fine-tuning is expensive in memory ($\approx$ 112 GB for a 7B model with Adam), storage (a full copy per task), and forgetting. PEFT freezes $W_0$ and trains $\lesssim 1\%$ as many parameters.</li>
+  <li>Adapters insert bottleneck MLPs (near-identity start, GLUE within 0.4% of full fine-tuning at 3.6% added parameters) but add inference latency.</li>
+  <li>LoRA learns a low-rank update $h = W_0 x + \frac{\alpha}{r} BAx$ with $B = 0$ at initialization; it merges back into $W_0$ for zero extra inference cost, learns less and forgets less than full fine-tuning, and its parameter count grows linearly in $r$ and $d$.</li>
+  <li>Prompt tuning learns $k$ input vectors and matches full fine-tuning at billion-parameter scale; prefix tuning learns keys and values at every layer; BitFit trains only biases.</li>
+  <li>Choose the adaptation rung in order: prompt, retrieve, LoRA, full fine-tune, and build the evaluation set first. RAG changes the context, not the weights; facts go in retrieval, behavior goes in weights.</li>
+  <li>Part 2’s standing questions: what level of openness is right, which numbers deserve trust (contamination, Goodhart, comparability, relevance), accuracy vs. reliability vs. verifiability, whether reasoning traces are faithful, and whether you demand checkable artifacts over transcripts.</li>
+</ul>
+ </d-article>
+
+      <d-appendix>
+        <d-footnote-list></d-footnote-list>
+        <d-citation-list></d-citation-list>
+      </d-appendix>
+    </div>
+
+    <footer class="site-footer">
+  <div class="wrapper">
+    <h2 class="footer-heading">Introduction to Deep Learning and Generative Models</h2>
+
+    <div class="footer-col-wrapper">
+      <div class="footer-col footer-col-1">
+        <ul class="contact-list">
+          <li class="p-name">Ben Lengerich</li><li>
+            <a class="u-email" href="mailto:lengerich@wisc.edu"
+              >lengerich@wisc.edu</a
+            >
+          </li></ul>
+      </div>
+
+      <div class="footer-col footer-col-2"><ul class="social-media-list"><li>
+    <a
+      href="https://github.com/AdaptInfer"
+      target="_blank"
+      ><i class="fab fa-github"></i>
+      <span class="username">AdaptInfer</span></a
+    >
+  </li></ul>
+</div>
+
+      <div class="footer-col footer-col-3">
+        <p>
+          &copy; Copyright 2026 University of Wisconsin.
+          <br />
+          
+        </p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+  </body>
+
+  <d-bibliography
+    src="/dgm-fall-2026/assets/bibliography/2026-11-24-lecture-22-aniruddh.bib"
+  >
+  </d-bibliography>
+
+  <!-- Load jQuery -->
+<script src="//code.jquery.com/jquery-1.12.4.min.js"></script>
+
+<!-- Load Common JS -->
+<script src="/dgm-fall-2026/assets/js/common.js"></script>
+
+
+<!-- Load KaTeX -->
+<link
+  rel="stylesheet"
+  href="//cdnjs.cloudflare.com/ajax/libs/KaTeX/0.10.1/katex.min.css"
+/>
+<script src="//cdnjs.cloudflare.com/ajax/libs/KaTeX/0.10.1/katex.min.js"></script>
+<script src="/dgm-fall-2026/assets/js/katex.js"></script>
+ 
+<!-- Load Anchor JS -->
+<script src="//cdnjs.cloudflare.com/ajax/libs/anchor-js/3.2.2/anchor.min.js"></script>
+<script>
+  anchors.options.visible = "hover";
+  anchors.add("article h2, article h3, article h4, article h5, article h6");
+</script>
+ 
+<!-- Adjust LaTeX JS -->
+<script src="/dgm-fall-2026/assets/js/latex.js"></script>
+
+
+<!-- Include custom icon fonts -->
+<link
+  rel="stylesheet"
+  href="/dgm-fall-2026/assets/css/fontawesome-all.min.css"
+/>
+<link
+  rel="stylesheet"
+  href="/dgm-fall-2026/assets/css/academicons.min.css"
+/>
+
+<!-- Google Analytics -->
+<script>
+  (function (i, s, o, g, r, a, m) {
+    i["GoogleAnalyticsObject"] = r;
+    ((i[r] =
+      i[r] ||
+      function () {
+        (i[r].q = i[r].q || []).push(arguments);
+      }),
+      (i[r].l = 1 * new Date()));
+    ((a = s.createElement(o)), (m = s.getElementsByTagName(o)[0]));
+    a.async = 1;
+    a.src = g;
+    m.parentNode.insertBefore(a, m);
+  })(
+    window,
+    document,
+    "script",
+    "//www.google-analytics.com/analytics.js",
+    "ga",
+  );
+
+  ga("create", "", "auto");
+  ga("send", "pageview");
+</script>
+
+</html>

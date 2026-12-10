@@ -68,7 +68,7 @@
             "editors": [
               
               {
-                "editor": "None"
+                "editor": "Shreya Lakhera"
               }
               
             ],
@@ -168,1188 +168,961 @@
 
 <h3 id="21-scalars-vectors-and-matrices">2.1 Scalars, vectors, and matrices</h3>
 
-<p>A <strong>scalar</strong> is an order-0 tensor, written with a lowercase symbol:</p>
+<p>A scalar is an order-0 tensor, written with a lowercase symbol:</p>
 
-<d-math block="">
-x \in \mathbb{R}, \qquad x = 1.23.
-</d-math>
-<p>A <strong>vector</strong> is an order-1 tensor, written with a bold lowercase symbol:</p>
+\[x \in \mathbb{R}, \qquad x = 1.23.\]
 
-<d-math block="">
-\mathbf{x} \in \mathbb{R}^{n}.
-</d-math>
+<p>A vector is an order-1 tensor, written with a bold lowercase symbol:</p>
+
+\[\mathbf{x} \in \mathbb{R}^{n}.\]
+
 <p>In this lecture, vectors are assumed to be column vectors:</p>
 
-<d-math block="">
-\mathbf{x} \in \mathbb{R}^{n\times 1},
-\qquad
-\mathbf{x}
-=
-\begin{bmatrix}
-x_1\\
-x_2\\
-\vdots\\
-x_n
-\end{bmatrix}.
-</d-math>
+\[\mathbf{x} \in \mathbb{R}^{n\times 1}, \qquad \mathbf{x} = \begin{bmatrix} x_1\ x_2\ \vdots\ x_n \end{bmatrix}.\]
+
 <p>Its transpose is a row vector:</p>
 
-<d-math block="">
-\mathbf{x}^{\top}
-=
-[x_1\;x_2\;\cdots\;x_n]
-\in
-\mathbb{R}^{1\times n}.
-</d-math>
-<p>A <strong>matrix</strong> is an order-2 tensor, written with a bold capital symbol:</p>
+\[\mathbf{x}^{\top} = [x_1;x_2;\cdots;x_n] \in \mathbb{R}^{1\times n}.\]
 
-<d-math block="">
-\mathbf{X}\in\mathbb{R}^{m\times n}.
-</d-math>
+<p>A matrix is an order-2 tensor, written with a bold capital symbol:</p>
+
+\[\mathbf{X}\in\mathbb{R}^{m\times n}.\]
+
 <p>Each step up in tensor order adds another axis (dimension).</p>
 
 <h3 id="22-the-design-matrix-convention">2.2 The design matrix convention</h3>
 
-<p>$\mathbf{X}$ denotes the <strong>design matrix</strong> (also called the feature matrix or input matrix), containing training examples and their features:</p>
+<p>$\mathbf{X}$ denotes the design matrix (also called the feature matrix or input matrix), containing training examples and their features:</p>
 
-<d-math block="">
-\mathbf{X}\in\mathbb{R}^{n\times m},
-</d-math>
+\[\mathbf{X}\in\mathbb{R}^{n\times m},\]
+
 <p>where $n$ is the number of training examples (rows) and $m$ is the number of features (columns).</p>
 
 <p>A superscript in square brackets indexes the example and a subscript indexes the feature. For example,</p>
 
-<d-math block="">
-x_2^{[1]}
-</d-math>
+\[x_2^{[1]}\]
+
 <p>is the second feature value of the first training example.</p>
 
-<p><strong>In lecture.</strong> Fluency with this notation matters as nearly every model in the course is expressed via the design matrix and operations on it.</p>
+<p>In lecture. Fluency with this notation matters as nearly every model in the course is expressed via the design matrix and operations on it.</p>
 
 <h3 id="23-higher-order-tensors">2.3 Higher-order tensors</h3>
 
 <p>A 3D tensor (order-3 tensor) can be pictured as a stack of matrices:</p>
 
-<d-math block="">
-\mathbf{X}\in\mathbb{R}^{m\times n\times p}.
-</d-math>
+\[\mathbf{X}\in\mathbb{R}^{m\times n\times p}.\]
+
 <p>Here $m,n,p$ denote the sizes of the three tensor dimensions.</p>
 
-<p><strong>In lecture.</strong> We usually say scalar, vector, or matrix for orders 0–2, and commonly use the word “tensor” once the order is 3 or higher, even though technically all of these objects are tensors.</p>
+<p>In lecture. We usually say scalar, vector, or matrix for orders 0–2, and commonly use the word “tensor” once the order is 3 or higher, even though technically all of these objects are tensors.</p>
 
-<p>A <strong>3D tensor</strong> can represent a color image: three stacked matrices corresponding to the red, green, and blue channels, each storing one intensity per pixel.</p>
+<p>A 3D tensor can represent a color image: three stacked matrices corresponding to the red, green, and blue channels, each storing one intensity per pixel.</p>
 
-<p>A <strong>4D tensor</strong> can represent a batch of images. Stacking 3D image tensors creates a 4D tensor whose first axis indexes the image in the batch.</p>
+<p>A 4D tensor can represent a batch of images. Stacking 3D image tensors creates a 4D tensor whose first axis indexes the image in the batch.</p>
 
 <h3 id="24-for-our-purposes-tensor--multidimensional-array">2.4 For our purposes: tensor = multidimensional array</h3>
 
-<p>For this course, a <strong>tensor</strong> is a multidimensional array. The tensor’s dimensionality (or <strong>order</strong>) is the number of axes in its <code class="language-plaintext highlighter-rouge">.shape</code>.</p>
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="kn">import</span> <span class="nn">torch</span>
 
-<d-code block="" language="python">
-import torch
+<span class="n">t</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span>
+    <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">],</span>
+    <span class="p">[</span><span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">]</span>
+<span class="p">])</span>
 
-t = torch.tensor([[1, 2, 3],
-                  [4, 5, 6]])
+<span class="k">print</span><span class="p">(</span><span class="n">t</span><span class="p">.</span><span class="n">shape</span><span class="p">)</span>  <span class="c1"># torch.Size([2, 3])
+</span><span class="k">print</span><span class="p">(</span><span class="n">t</span><span class="p">.</span><span class="n">ndim</span><span class="p">)</span>   <span class="c1"># 2
+</span><span class="k">print</span><span class="p">(</span><span class="n">t</span><span class="p">.</span><span class="n">numel</span><span class="p">())</span>  <span class="c1"># 6
+</span></code></pre></div></div>
 
-t.shape   # torch.Size([2, 3])
-t.ndim    # 2 -&gt; an order-2 tensor (a matrix)
-</d-code>
+<p>Here, <code class="language-plaintext highlighter-rouge">.shape</code> gives the size of each axis, <code class="language-plaintext highlighter-rouge">.ndim</code> gives the number of axes, and <code class="language-plaintext highlighter-rouge">.numel()</code> gives the total number of entries.</p>
+
+<p>One important distinction is that a PyTorch tensor with shape <code class="language-plaintext highlighter-rouge">(3,)</code> is one-dimensional. It is not explicitly a row or column matrix.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">2.</span><span class="p">,</span> <span class="mf">3.</span><span class="p">])</span>
+
+<span class="n">column</span> <span class="o">=</span> <span class="n">x</span><span class="p">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<span class="n">row</span> <span class="o">=</span> <span class="n">x</span><span class="p">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+
+<span class="k">print</span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="n">shape</span><span class="p">)</span>       <span class="c1"># torch.Size([3])
+</span><span class="k">print</span><span class="p">(</span><span class="n">column</span><span class="p">.</span><span class="n">shape</span><span class="p">)</span>  <span class="c1"># torch.Size([3, 1])
+</span><span class="k">print</span><span class="p">(</span><span class="n">row</span><span class="p">.</span><span class="n">shape</span><span class="p">)</span>     <span class="c1"># torch.Size([1, 3])
+</span></code></pre></div></div>
+
+<p>The mathematical convention that vectors are columns does not automatically give a one-dimensional array a second axis.</p>
 
 <hr />
 
 <h2 id="3-tensors-and-pytorch">3. Tensors and PyTorch</h2>
 
-<h3 id="31-numpy-arrays-to-pytorch-tensors">3.1 NumPy arrays to PyTorch tensors</h3>
+<h3 id="31-from-numpy-arrays-to-pytorch-tensors">3.1 From NumPy arrays to PyTorch tensors</h3>
 
-<p>Both <code class="language-plaintext highlighter-rouge">numpy.array</code> / <code class="language-plaintext highlighter-rouge">numpy.ndarray</code> and <code class="language-plaintext highlighter-rouge">torch.tensor</code> / <code class="language-plaintext highlighter-rouge">torch.Tensor</code> are data-structure representations of tensors.</p>
+<p>NumPy and PyTorch both let us create arrays and perform numerical operations on them. Their syntax is often similar.</p>
 
-<d-code block="" language="python">
-import numpy as np
-a = np.array([1., 2., 3.])
-print(a.dtype)   # float64
-print(a.shape)   # (3,)
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="n">np</span>
+<span class="kn">import</span> <span class="nn">torch</span>
 
-import torch
-b = torch.tensor([1., 2., 3.])
-print(b.dtype)   # torch.float32
-print(b.shape)   # torch.Size([3])
-</d-code>
+<span class="n">a</span> <span class="o">=</span> <span class="n">np</span><span class="p">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">2.</span><span class="p">,</span> <span class="mf">3.</span><span class="p">])</span>
+<span class="n">b</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">2.</span><span class="p">,</span> <span class="mf">3.</span><span class="p">])</span>
 
-<h3 id="32-numpy-and-pytorch-syntax-is-similar">3.2 NumPy and PyTorch syntax is similar</h3>
+<span class="k">print</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">shape</span><span class="p">)</span>  <span class="c1"># (3,)
+</span><span class="k">print</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="n">shape</span><span class="p">)</span>  <span class="c1"># torch.Size([3])
+</span>
+<span class="k">print</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">dtype</span><span class="p">)</span>  <span class="c1"># float64
+</span><span class="k">print</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="n">dtype</span><span class="p">)</span>  <span class="c1"># torch.float32, with the default settings
+</span></code></pre></div></div>
 
-<d-code block="" language="python">
-a.dot(a)       # 14.0 (NumPy)
+<p>The arrays contain the same values, but their default floating-point precision differs in this example.</p>
 
-b.matmul(b)    # tensor(14.) (PyTorch)
-b.dot(b)       # tensor(14.)
-b @ b          # tensor(14.)
+<h3 id="32-dot-products-and-matrix-multiplication">3.2 Dot products and matrix multiplication</h3>
 
-b.numpy()      # array([1., 2., 3.], dtype=float32)
-</d-code>
+<p>For two vectors of the same length, the <strong>dot product</strong> multiplies matching entries and adds the results:</p>
 
-<p>For two 1D vectors, <code class="language-plaintext highlighter-rouge">matmul</code>, <code class="language-plaintext highlighter-rouge">dot</code>, and <code class="language-plaintext highlighter-rouge">@</code> all compute the inner product.<d-footnote>`torch.dot` only accepts two 1D tensors, while `matmul` / `@` also handle matrix-vector, matrix-matrix, and batched products (with broadcasting).</d-footnote></p>
+\[\mathbf{a}^{\top}\mathbf{b}=\sum_j a_jb_j.\]
 
-<h3 id="33-data-types">3.3 Data types</h3>
+<p>For the vector [1, 2, 3], its dot product with itself is:</p>
 
-<table>
-  <thead>
-    <tr>
-      <th>NumPy data type</th>
-      <th>PyTorch tensor type</th>
-      <th>Note</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">numpy.uint8</code></td>
-      <td><code class="language-plaintext highlighter-rouge">torch.ByteTensor</code></td>
-      <td> </td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">numpy.int16</code></td>
-      <td><code class="language-plaintext highlighter-rouge">torch.ShortTensor</code></td>
-      <td> </td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">numpy.int32</code></td>
-      <td><code class="language-plaintext highlighter-rouge">torch.IntTensor</code></td>
-      <td> </td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">numpy.int64</code></td>
-      <td><code class="language-plaintext highlighter-rouge">torch.LongTensor</code></td>
-      <td>Default integer type in the lecture examples; <code class="language-plaintext highlighter-rouge">numpy.int</code> is a removed legacy alias</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">numpy.float16</code></td>
-      <td><code class="language-plaintext highlighter-rouge">torch.HalfTensor</code></td>
-      <td> </td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">numpy.float32</code></td>
-      <td><code class="language-plaintext highlighter-rouge">torch.FloatTensor</code></td>
-      <td>Default float in PyTorch</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">numpy.float64</code></td>
-      <td><code class="language-plaintext highlighter-rouge">torch.DoubleTensor</code></td>
-      <td>Default float in the lecture’s NumPy examples; <code class="language-plaintext highlighter-rouge">numpy.float</code> is a removed legacy alias</td>
-    </tr>
-  </tbody>
-</table>
+\[1^2+2^2+3^2=14.\]
 
-<p>The dtype can be specified explicitly:</p>
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">a</span><span class="p">.</span><span class="n">dot</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>     <span class="c1"># 14.0
+</span>
+<span class="n">b</span><span class="p">.</span><span class="n">dot</span><span class="p">(</span><span class="n">b</span><span class="p">)</span>     <span class="c1"># tensor(14.)
+</span><span class="n">b</span><span class="p">.</span><span class="n">matmul</span><span class="p">(</span><span class="n">b</span><span class="p">)</span>  <span class="c1"># tensor(14.)
+</span><span class="n">b</span> <span class="o">@</span> <span class="n">b</span>        <span class="c1"># tensor(14.)
+</span></code></pre></div></div>
 
-<d-code block="" language="python">
-c = torch.tensor([1., 2., 3.], dtype=torch.float)
-# torch.float32
+<p>For two one-dimensional tensors, these PyTorch expressions give the same inner product. However, <code class="language-plaintext highlighter-rouge">torch.dot</code> only accepts one-dimensional inputs. The <code class="language-plaintext highlighter-rouge">@</code> operator and <code class="language-plaintext highlighter-rouge">matmul</code> also support matrix multiplication.</p>
 
-c = torch.tensor([1., 2., 3.], dtype=torch.double)
-# torch.float64
+<p>Do not confuse <code class="language-plaintext highlighter-rouge">@</code> with <code class="language-plaintext highlighter-rouge">*</code>. The <code class="language-plaintext highlighter-rouge">*</code> operator multiplies entries element by element:</p>
 
-c = torch.tensor([1., 2., 3.], dtype=torch.float64)
-# torch.float64
-</d-code>
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">b</span> <span class="o">*</span> <span class="n">b</span>  <span class="c1"># tensor([1., 4., 9.])
+</span><span class="n">b</span> <span class="o">@</span> <span class="n">b</span>  <span class="c1"># tensor(14.)
+</span></code></pre></div></div>
 
-<p><strong>In lecture.</strong> Dtypes can cause setup problems when operations mix incompatible types. Converting to lower precision throws information away, while higher precision consumes more memory.</p>
+<h3 id="33-data-types-and-precision">3.3 Data types and precision</h3>
 
-<p>A classic dtype bug is:</p>
+<p>A tensor’s <strong>dtype</strong> determines how its values are stored.</p>
 
-<d-code block="" language="python">
-x = torch.from_numpy(np.array([1., 2.]))   # keeps NumPy float64
-x = x.float()                              # convert to float32
-# or:
-x = x.to(torch.float32)
-</d-code>
+<p>Integer types are useful for values such as class labels and token identifiers. Floating-point types are used for model weights and many calculations involving gradients.</p>
 
-<h3 id="34-why-not-just-use-numpy">3.4 Why not just use NumPy?</h3>
+<p>Common choices include <code class="language-plaintext highlighter-rouge">torch.int64</code>, <code class="language-plaintext highlighter-rouge">torch.float32</code>, and <code class="language-plaintext highlighter-rouge">torch.float64</code>.</p>
 
-<p>PyTorch offers NumPy-like operations, but it is designed for deep learning:</p>
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">2.</span><span class="p">,</span> <span class="mf">3.</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="p">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="n">x_double</span> <span class="o">=</span> <span class="n">x</span><span class="p">.</span><span class="n">to</span><span class="p">(</span><span class="n">torch</span><span class="p">.</span><span class="n">float64</span><span class="p">)</span>
+</code></pre></div></div>
 
-<ul>
-  <li><strong>GPU support:</strong> tensor operations can run on compatible GPUs.</li>
-  <li><strong>Automatic differentiation (autograd):</strong> PyTorch records a computation graph and can traverse it in reverse to compute gradients automatically.</li>
-  <li><strong>DL convenience functions:</strong> layers, loss functions, optimizers, data loaders, and related utilities. <d-cite key="pytorch"></d-cite></li>
-</ul>
+<p>Higher precision requires more memory. Lower precision uses less memory but may introduce more rounding error.</p>
 
-<h3 id="35-loading-data-onto-a-gpu">3.5 Loading data onto a GPU</h3>
+<p>A common source of confusion is converting a NumPy array into a PyTorch tensor:</p>
 
-<d-code block="" language="python">
-print(torch.cuda.is_available())
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">a</span> <span class="o">=</span> <span class="n">np</span><span class="p">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">2.</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="p">.</span><span class="n">float64</span><span class="p">)</span>
+<span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">from_numpy</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
 
-b = b.to(torch.device("cuda:0"))
-print(b)
+<span class="k">print</span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="n">dtype</span><span class="p">)</span>  <span class="c1"># torch.float64
+</span>
+<span class="n">x</span> <span class="o">=</span> <span class="n">x</span><span class="p">.</span><span class="n">to</span><span class="p">(</span><span class="n">torch</span><span class="p">.</span><span class="n">float32</span><span class="p">)</span>
+</code></pre></div></div>
 
-b = b.to(torch.device("cpu"))
-print(b)
-</d-code>
+<p>The conversion with <code class="language-plaintext highlighter-rouge">torch.from_numpy</code> preserves the NumPy array’s dtype. Check the dtype when combining tensors with model parameters.</p>
 
-<p>If CUDA is installed, <code class="language-plaintext highlighter-rouge">nvidia-smi</code> can be used to inspect the available NVIDIA GPUs, including their memory usage, utilization, driver, and CUDA version.</p>
+<h3 id="34-why-use-pytorch">3.4 Why use PyTorch?</h3>
+
+<p>PyTorch supports numerical arrays, but it also provides tools specifically for training neural networks.</p>
+
+<p>One of the most important is <strong>automatic differentiation</strong>, or autograd. For tracked operations, PyTorch records how a result was calculated and uses that computation graph to calculate derivatives.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">(</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">requires_grad</span><span class="o">=</span><span class="bp">True</span><span class="p">)</span>
+<span class="n">y</span> <span class="o">=</span> <span class="n">x</span> <span class="o">**</span> <span class="mi">2</span>
+
+<span class="n">y</span><span class="p">.</span><span class="n">backward</span><span class="p">()</span>
+
+<span class="k">print</span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="n">grad</span><span class="p">)</span>  <span class="c1"># tensor(6.)
+</span></code></pre></div></div>
+
+<p>Since the derivative of x squared is 2x, the derivative at x = 3 is 6.</p>
+
+<p>PyTorch also provides neural-network layers, loss functions, optimizers, data loaders, and support for compatible GPUs.</p>
+
+<h3 id="35-moving-tensors-between-devices">3.5 Moving tensors between devices</h3>
+
+<p>A tensor can be stored on the CPU or on a supported accelerator.</p>
+
+<p>This example selects a CUDA GPU when one is available and otherwise uses the CPU:</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">device</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">device</span><span class="p">(</span>
+    <span class="s">"cuda:0"</span> <span class="k">if</span> <span class="n">torch</span><span class="p">.</span><span class="n">cuda</span><span class="p">.</span><span class="n">is_available</span><span class="p">()</span> <span class="k">else</span> <span class="s">"cpu"</span>
+<span class="p">)</span>
+
+<span class="n">b</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">2.</span><span class="p">,</span> <span class="mf">3.</span><span class="p">]).</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+
+<span class="k">print</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="n">device</span><span class="p">)</span>
+
+<span class="n">b</span> <span class="o">=</span> <span class="n">b</span><span class="p">.</span><span class="n">to</span><span class="p">(</span><span class="s">"cpu"</span><span class="p">)</span>
+</code></pre></div></div>
+
+<p>Tensors involved in an operation generally need to be on compatible devices. Moving the model to a GPU while leaving its input on the CPU is a common source of errors.</p>
 
 <h3 id="36-installing-pytorch">3.6 Installing PyTorch</h3>
 
-<p>The lecture recommends using the selector on the PyTorch website to choose the operating system, package manager, language, and compute platform, then running the generated install command.<d-footnote>The screenshot in the slide deck shows an older PyTorch selector. Use the current command generated by the PyTorch website rather than copying the old screenshot.</d-footnote> <d-cite key="pytorch"></d-cite></p>
+<p>Use the installation selector on the <a href="https://pytorch.org/get-started/locally/">PyTorch website</a> to obtain the command for your operating system and compute platform.</p>
+
+<p>The command shown in an older lecture screenshot may not match your current setup.</p>
 
 <hr />
 
 <h2 id="4-vectors-matrices-and-broadcasting">4. Vectors, Matrices, and Broadcasting</h2>
 
-<h3 id="41-vectors-the-pre-activation-of-a-neuron">4.1 Vectors: the pre-activation of a neuron</h3>
+<h3 id="41-computing-the-input-to-one-neuron">4.1 Computing the input to one neuron</h3>
 
-<p>For one observation,</p>
+<p>For a single observation, a neuron first computes a weighted sum of its features and adds a bias:</p>
 
-<d-math block="">
-\mathbf{w}^{\top}\mathbf{x} + b = z,
-</d-math>
-<p>where $\mathbf{x}$ is the input feature vector, $\mathbf{w}$ is the weight vector, $b$ is the bias, and $z$ is the <strong>pre-activation</strong> (also called the net input).</p>
+\[z=\mathbf{w}^{\top}\mathbf{x}+b.\]
 
-<p>Equivalently,</p>
+<p>Here, x contains the features, w contains the corresponding weights, and b is the bias. The result z is called the <strong>pre-activation</strong>, because an activation function may be applied afterward.</p>
 
-<d-math block="">
-z
-=
-\sum_{j=1}^{m} w_jx_j + b.
-</d-math>
+<p>Written entry by entry:</p>
 
-<h3 id="42-matrices-computing-outputs-for-multiple-examples">4.2 Matrices: computing outputs for multiple examples</h3>
+\[z=\sum_{j=1}^{m}w_jx_j+b.\]
 
-<p>Stacking examples as rows of the design matrix lets us compute all pre-activations at once:</p>
+<p>For example, if x = [2, 3], w = [4, −1], and b = 1:</p>
 
-<d-math block="">
-\mathbf{X}\mathbf{w} + b = \mathbf{z},
-</d-math>
-<p>where</p>
+\[z=4(2)-1(3)+1=6.\]
 
-<d-math block="">
-\mathbf{X}\in\mathbb{R}^{n\times m},
-\qquad
-\mathbf{w}\in\mathbb{R}^{m\times 1},
-\qquad
-\mathbf{z}\in\mathbb{R}^{n\times 1}.
-</d-math>
-<p>Each entry of $\mathbf{z}$ is the pre-activation for one example.</p>
+<p>Each weight controls how strongly its feature contributes. The bias adds an offset.</p>
 
-<p><strong>In lecture: Big-O cost of matrix multiplication.</strong> For two $N\times N$ matrices, the standard matrix-multiplication algorithm is $O(N^3)$: there are $N^2$ output entries and each is a dot product of length $N$. Faster asymptotic algorithms exist, but in practice the lecture assumes approximately $O(N^3)$.<d-footnote>Strassen's algorithm has complexity $O(N^{\log_2 7}) \approx O(N^{2.81})$. Faster theoretical algorithms exist but have large constants and are not the standard practical assumption for this course.</d-footnote></p>
+<h3 id="42-computing-a-batch-of-outputs">4.2 Computing a batch of outputs</h3>
 
-<h3 id="43-a-common-notational-convenience">4.3 A common notational convenience</h3>
+<p>If we stack observations as rows of X, we can calculate all their pre-activations together:</p>
 
-<p>Strictly, $\mathbf{X}\mathbf{w}$ is an $n\times1$ vector and $b$ is a scalar, so the fully explicit expression is</p>
+\[\mathbf{z}=\mathbf{X}\mathbf{w}+b.\]
 
-<d-math block="">
-\mathbf{X}\mathbf{w} + \mathbf{1}_n b = \mathbf{z},
-\qquad
-\mathbf{1}_n=[1,1,\ldots,1]^{\top}\in\mathbb{R}^{n}.
-</d-math>
-<p>In deep-learning notation, we typically write</p>
+<p>The shapes are:</p>
 
-<d-math block="">
-\mathbf{X}\mathbf{w}+b=\mathbf{z}
-</d-math>
-<p>and assume <strong>broadcasting</strong>.</p>
+\[\mathbf{X}\in\mathbb{R}^{n\times m},\qquad \mathbf{w}\in\mathbb{R}^{m\times1},\qquad \mathbf{z}\in\mathbb{R}^{n\times1}.\]
 
-<h3 id="44-broadcasting">4.4 Broadcasting</h3>
+<p>The inner dimensions must agree. Multiplying an n-by-m matrix by an m-by-1 vector produces an n-by-1 result.</p>
 
-<d-code block="" language="python">
-torch.tensor([1, 2, 3]) + 1
-# tensor([2, 3, 4])
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">X</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span>
+    <span class="p">[</span><span class="mf">2.</span><span class="p">,</span> <span class="mf">3.</span><span class="p">],</span>
+    <span class="p">[</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">5.</span><span class="p">]</span>
+<span class="p">])</span>
 
-t = torch.tensor([[4, 5, 6],
-                  [7, 8, 9]])
+<span class="n">w</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span>
+    <span class="p">[</span><span class="mf">4.</span><span class="p">],</span>
+    <span class="p">[</span><span class="o">-</span><span class="mf">1.</span><span class="p">]</span>
+<span class="p">])</span>
 
-t + torch.tensor([1, 2, 3])
-# tensor([[ 5,  7,  9],
+<span class="n">bias</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="n">z</span> <span class="o">=</span> <span class="n">X</span> <span class="o">@</span> <span class="n">w</span> <span class="o">+</span> <span class="n">bias</span>
+
+<span class="k">print</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+<span class="c1"># tensor([[6.],
+#         [0.]])
+</span></code></pre></div></div>
+
+<p>Each row of the result belongs to one observation.</p>
+
+<p>For standard multiplication of two N-by-N matrices, there are N squared output entries, each requiring a dot product of length N. This gives a computational cost of order N cubed:</p>
+
+\[O(N^3).\]
+
+<p>Faster theoretical algorithms exist, but this is the standard multiplication cost used in the lecture.</p>
+
+<h3 id="43-what-broadcasting-does">4.3 What broadcasting does</h3>
+
+<p>In the expression Xw + b, the matrix product is a vector, but b is a scalar. We intend to add the same bias to every prediction.</p>
+
+<p>The fully explicit mathematical version is:</p>
+
+\[\mathbf{z}=\mathbf{X}\mathbf{w}+b\mathbf{1}_n,\]
+
+<p>where the vector of ones has n entries.</p>
+
+<p><strong>Broadcasting</strong> lets us write the shorter expression without manually constructing that vector.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">])</span> <span class="o">+</span> <span class="mi">1</span>
+<span class="c1"># tensor([2, 3, 4])
+</span></code></pre></div></div>
+
+<p>Broadcasting can also reuse a row across multiple rows:</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">t</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span>
+    <span class="p">[</span><span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">],</span>
+    <span class="p">[</span><span class="mi">7</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">9</span><span class="p">]</span>
+<span class="p">])</span>
+
+<span class="n">t</span> <span class="o">+</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">])</span>
+<span class="c1"># tensor([[ 5,  7,  9],
 #         [ 8, 10, 12]])
-</d-code>
+</span></code></pre></div></div>
 
-<p>Broadcasting can silently produce an unintended result when shapes are compatible, so tensor shapes are important when debugging.</p>
+<p>Shapes are compared from the rightmost axis. At each aligned axis, the sizes must match or one of them must be 1. Missing leading axes are treated as having size 1.</p>
 
-<d-code block="" language="python">
-y = torch.randn(5)        # shape (5,)
-yhat = torch.randn(5, 1)  # shape (5, 1)
+<h3 id="44-a-broadcasting-mistake-that-does-not-raise-an-error">4.4 A broadcasting mistake that does not raise an error</h3>
 
-(y - yhat).shape          # torch.Size([5, 5]) -- not (5,)
+<p>Suppose predictions have shape <code class="language-plaintext highlighter-rouge">(5, 1)</code> but targets have shape <code class="language-plaintext highlighter-rouge">(5,)</code>.</p>
 
-# Possible fixes:
-yhat.squeeze(1)
-# or reshape y to (5, 1) if that is the intended layout
-</d-code>
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">y</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+<span class="n">yhat</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 
-<p><strong>Beyond the slides: linear algebra facts used later.</strong></p>
+<span class="k">print</span><span class="p">((</span><span class="n">y</span> <span class="o">-</span> <span class="n">yhat</span><span class="p">).</span><span class="n">shape</span><span class="p">)</span>
+<span class="c1"># torch.Size([5, 5])
+</span></code></pre></div></div>
 
-<p>Matrix product:</p>
+<p>We might expect five residuals, but broadcasting produces 25 differences. Each prediction is compared with every target.</p>
 
-<d-math block="">
-(AB)_{ij}=\sum_k A_{ik}B_{kj},
-\qquad
-(p\times q)(q\times r)\rightarrow(p\times r).
-</d-math>
-<p>Transpose:</p>
+<p>The operation is allowed, so the program may continue with the wrong loss.</p>
 
-<d-math block="">
-(AB)^{\top}=B^{\top}A^{\top},
-\qquad
-(A^{\top})^{\top}=A.
-</d-math>
-<p>Norms:</p>
+<p>To compare corresponding observations, make the shapes agree:</p>
 
-<d-math block="">
-\|\mathbf{x}\|_2=\left(\sum_jx_j^2\right)^{1/2},
-\qquad
-\|\mathbf{x}\|_2^2=\mathbf{x}^{\top}\mathbf{x},
-\qquad
-\|\mathbf{x}\|_1=\sum_j|x_j|.
-</d-math>
-<p>Inverse:</p>
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">yhat</span> <span class="o">=</span> <span class="n">yhat</span><span class="p">.</span><span class="n">squeeze</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 
-<d-math block="">
-A^{-1}A=I.
-</d-math>
-<p>Gradients:</p>
+<span class="k">assert</span> <span class="n">y</span><span class="p">.</span><span class="n">shape</span> <span class="o">==</span> <span class="n">yhat</span><span class="p">.</span><span class="n">shape</span>
 
-<d-math block="">
-\nabla_{\mathbf{w}}(\mathbf{a}^{\top}\mathbf{w})=\mathbf{a},
-</d-math>
-<p>and, for symmetric $A$,</p>
+<span class="n">residuals</span> <span class="o">=</span> <span class="n">y</span> <span class="o">-</span> <span class="n">yhat</span>
+<span class="k">print</span><span class="p">(</span><span class="n">residuals</span><span class="p">.</span><span class="n">shape</span><span class="p">)</span>  <span class="c1"># torch.Size([5])
+</span></code></pre></div></div>
 
-<d-math block="">
-\nabla_{\mathbf{w}}(\mathbf{w}^{\top}A\mathbf{w})=2A\mathbf{w}.
-</d-math>
+<p>Alternatively, reshape y to <code class="language-plaintext highlighter-rouge">(5, 1)</code> and keep both as column-shaped tensors.</p>
+
+<p>Checking shapes is part of checking whether the calculation means what we intended.</p>
+
+<h3 id="45-useful-linear-algebra-identities">4.5 Useful linear algebra identities</h3>
+
+<p>The entry in row i and column j of a matrix product is:</p>
+
+\[(AB)_{ij}=\sum_k A_{ik}B_{kj}.\]
+
+<p>Transposing a product reverses the order:</p>
+
+\[(AB)^{\top}=B^{\top}A^{\top}.\]
+
+<p>The squared Euclidean norm is the sum of squared entries:</p>
+
+\[\|\mathbf{x}\|_2^2=\sum_jx_j^2=\mathbf{x}^{\top}\mathbf{x}.\]
+
+<p>The L1 norm is the sum of absolute values:</p>
+
+\[\|\mathbf{x}\|_1=\sum_j|x_j|.\]
+
+<p>For an invertible square matrix:</p>
+
+\[A^{-1}A=AA^{-1}=I.\]
+
+<p>Two gradient identities used later are:</p>
+
+\[\nabla_{\mathbf{w}}(\mathbf{a}^{\top}\mathbf{w})=\mathbf{a},\]
+
+<p>and, when A is symmetric,</p>
+
+\[\nabla_{\mathbf{w}}(\mathbf{w}^{\top}A\mathbf{w})=2A\mathbf{w}.\]
+
+<p>These identities will help us derive the linear regression solution.</p>
+
 <hr />
 
 <h2 id="5-probability-basics">5. Probability Basics</h2>
 
-<h3 id="51-definitions">5.1 Definitions</h3>
+<h3 id="51-probability-mass-versus-probability-density">5.1 Probability mass versus probability density</h3>
 
-<p>A <strong>discrete random variable</strong> takes values from a countable set, such as a coin flip.</p>
+<p>A <strong>discrete random variable</strong> takes values from a countable set. A coin-flip outcome, represented by 0 or 1, is one example.</p>
 
-<p>A <strong>continuous random variable</strong> can take values over a continuous range, such as a height.</p>
+<p>Its probability mass function gives the probability of an individual value:</p>
 
-<p>For discrete $X$, a probability mass function (PMF) is</p>
+\[p(x)=P(X=x),\qquad \sum_xp(x)=1.\]
 
-<d-math block="">
-P(X=x).
-</d-math>
-<p>For continuous $X$, a probability density function (PDF) is</p>
+<p>For a continuous random variable with density f, probabilities come from areas under the density:</p>
 
-<d-math block="">
-f(x).
-</d-math>
-<p><strong>Beyond the slides.</strong> A PMF gives actual point probabilities:</p>
+\[P(a\leq X\leq b)=\int_a^b f(x)\,dx.\]
 
-<d-math block="">
-\sum_x P(X=x)=1.
-</d-math>
-<p>A PDF gives a density. Probabilities come from areas:</p>
+<p>The total area is one:</p>
 
-<d-math block="">
-P(a\leq X\leq b)
-=
-\int_a^b f(x)\,dx,
-\qquad
-\int f(x)\,dx = 1.
-</d-math>
-<p>A density value $f(x)$ can be larger than 1, while for a continuous random variable $P(X=x)=0$ for any single point.</p>
+\[\int_{-\infty}^{\infty}f(x)\,dx=1.\]
 
-<h3 id="52-key-distributions">5.2 Key distributions</h3>
+<p>A density value is not itself a probability. It can exceed one as long as the total area remains one.</p>
 
-<p>Distributions are parameterized; the lecture generally uses $\theta$ for parameters.</p>
+<p>For example, a uniform distribution on [0, 0.5] has density 2 throughout that interval:</p>
 
-<p><strong>Bernoulli distribution:</strong></p>
+\[P(0\leq X\leq0.5)=2(0.5)=1.\]
 
-<d-math block="">
-P(X=x)
-=
-\theta^x(1-\theta)^{1-x},
-\qquad
-x\in\{0,1\}.
-</d-math>
-<p>For a fair coin, $\theta=0.5$. For Bernoulli $X$,</p>
+<p>For a distribution described by a density, any single point has probability zero. Nonzero probabilities are assigned to intervals.</p>
 
-<d-math block="">
-\theta=P(X=1),
-\qquad
-E[X]=\theta,
-\qquad
-\operatorname{Var}(X)=\theta(1-\theta).
-</d-math>
-<p><strong>Gaussian distribution:</strong> with mean $\mu$ and variance $\sigma^2$,<d-footnote>The exponent on the lecture slide is missing its minus sign. Without the minus sign, the expression would not define a valid Gaussian density.</d-footnote></p>
+<h3 id="52-bernoulli-and-gaussian-distributions">5.2 Bernoulli and Gaussian distributions</h3>
 
-<d-math block="">
-f(x)
-=
-\frac{1}{(2\pi\sigma^2)^{1/2}}
-\exp\left(
--\frac{(x-\mu)^2}{2\sigma^2}
-\right).
-</d-math>
-<p>The <strong>standard normal</strong> has</p>
+<p>A <strong>Bernoulli distribution</strong> describes a binary outcome. Let theta be the probability of observing 1:</p>
 
-<d-math block="">
-\mu=0,\qquad \sigma=1.
-</d-math>
+\[P(X=x)=\theta^x(1-\theta)^{1-x},\qquad x\in\{0,1\}.\]
 
-<h3 id="53-central-limit-theorem-clt">5.3 Central Limit Theorem (CLT)</h3>
+<p>When x = 1, the expression gives theta. When x = 0, it gives 1 − theta.</p>
 
-<p>Let $X_1,X_2,\ldots,X_n$ be i.i.d. random variables with mean $\mu$ and variance $\sigma^2$. Define the sample mean</p>
+<p>Its mean and variance are:</p>
 
-<d-math block="">
-\bar X_n
-=
-\frac{1}{n}\sum_{i=1}^{n}X_i.
-</d-math>
-<p>Then, as $n\rightarrow\infty$,</p>
+\[E[X]=\theta,\qquad \mathrm{Var}(X)=\theta(1-\theta).\]
 
-<d-math block="">
-\frac{\bar X_n-\mu}{\sigma/n^{1/2}}
-\rightarrow
-\mathcal{N}(0,1)
-</d-math>
-<p>in distribution.</p>
+<p>A <strong>Gaussian</strong>, or normal, distribution describes a bell-shaped density with mean mu and variance sigma squared:</p>
 
-<p><strong>In lecture.</strong> Under the usual CLT assumptions, if we average many independent variables from the same distribution, subtract the mean, and divide by the standard error $\sigma/n^{1/2}$, the standardized average approaches a standard normal as $n$ becomes large.</p>
+\[f(x)=\frac{1}{\sqrt{2\pi\sigma^2}}\exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right),\qquad \sigma^2&gt;0.\]
 
-<figure id="figure-clt" class="l-body-outset">
-  <div class="row">
-    <div class="col three">
-      <img src="/dgm-fall-2026/assets/img/notes/lecture-03/figure1-clt.png" />
-    </div>
-  </div>
-  <figcaption>
-    <strong>Figure 1. The CLT in action.</strong>
-    Each panel shows standardized sample means from a skewed Exponential(1) distribution. At small $n$ the shape remains skewed; by larger $n$ it is close to the standard normal density.
-  </figcaption>
-</figure>
+<p>The mean locates the center, while the standard deviation controls the spread.</p>
+
+<p>The negative sign in the exponent matters: it makes the density decrease as we move away from the mean.</p>
+
+<p>The <strong>standard normal distribution</strong> has mean 0 and variance 1.</p>
+
+<h3 id="53-the-central-limit-theorem">5.3 The Central Limit Theorem</h3>
+
+<p>The Central Limit Theorem, or CLT, describes the distribution of an average across repeated samples.</p>
+
+<p>Suppose the observations are independent and identically distributed, with mean mu and finite, positive variance sigma squared. Their sample mean is:</p>
+
+\[\bar X_n=\frac{1}{n}\sum_{i=1}^{n}X_i.\]
+
+<p>The sample mean has:</p>
+
+\[E[\bar X_n]=\mu,\qquad \mathrm{Var}(\bar X_n)=\frac{\sigma^2}{n}.\]
+
+<p>Its standard deviation, called the <strong>standard error</strong>, is:</p>
+
+\[\mathrm{SE}(\bar X_n)=\frac{\sigma}{\sqrt{n}}.\]
+
+<p>The CLT states that the standardized sample mean approaches a standard normal distribution as the sample size grows:</p>
+
+\[\frac{\bar X_n-\mu}{\sigma/\sqrt{n}}\xrightarrow{d}\mathcal{N}(0,1).\]
+
+<p>This does <strong>not</strong> mean that the original observations become normally distributed. It means that the distribution of their standardized average becomes approximately normal.</p>
+
+<p>For example, individual waiting times may be strongly right-skewed. If we repeatedly collect samples and calculate each sample’s average, those averages can have a much more symmetric distribution.</p>
+
+<p>There is no sample size that guarantees a good approximation for every distribution. Strong skewness or heavy tails can require larger samples.</p>
+
+<p><img src="../assets/img/notes/lecture-03/figure1-clt.png" alt="Standardized sample means approaching a normal distribution" /></p>
+
+<p><em>Figure 1. Standardized sample means from an Exponential(1) distribution become more nearly normal as the sample size increases.</em></p>
 
 <h3 id="54-joint-marginal-and-conditional-probabilities">5.4 Joint, marginal, and conditional probabilities</h3>
 
-<p><strong>Joint:</strong></p>
+<p>A <strong>joint probability</strong> describes two events occurring together:</p>
 
-<d-math block="">
-P(A,B),
-</d-math>
-<p>the probability of two events occurring together.</p>
+\[P(A\cap B).\]
 
-<p><strong>Marginal:</strong></p>
+<p>For two discrete random variables, we can also write joint probabilities as:</p>
 
-<d-math block="">
-P(A)=\sum_B P(A,B),
-</d-math>
-<p>the sum of joint probabilities over one variable.</p>
+\[P(X=x,Y=y).\]
 
-<p><strong>Conditional:</strong></p>
+<p>A <strong>marginal probability</strong> is obtained by summing out the other variable:</p>
 
-<d-math block="">
-P(A\mid B)
-=
-\frac{P(A,B)}{P(B)},
-</d-math>
-<p>the probability of $A$ given $B$.</p>
+\[P(X=x)=\sum_yP(X=x,Y=y).\]
 
-<p><strong>Beyond the slides: rules that follow.</strong></p>
+<p>A <strong>conditional probability</strong> describes the probability of an event after restricting attention to cases where another event occurred:</p>
 
-<p>Product rule:</p>
+\[P(A\mid B)=\frac{P(A\cap B)}{P(B)},\qquad P(B)&gt;0.\]
 
-<d-math block="">
-P(A,B)
-=
-P(A\mid B)P(B)
-=
-P(B\mid A)P(A).
-</d-math>
-<p>Independence:</p>
+<p>Rearranging gives the product rule:</p>
 
-<d-math block="">
-A\perp B
-\Longleftrightarrow
-P(A,B)=P(A)P(B)
-\Longleftrightarrow
-P(A\mid B)=P(A).
-</d-math>
-<p>Law of total probability:</p>
+\[P(A\cap B)=P(A\mid B)P(B).\]
 
-<d-math block="">
-P(B)
-=
-\sum_a
-P(B\mid A=a)P(A=a).
-</d-math>
+<p>Events A and B are independent when:</p>
+
+\[P(A\cap B)=P(A)P(B).\]
+
+<p>When P(B) is positive, independence also implies that conditioning on B does not change the probability of A.</p>
+
+<p>The <strong>law of total probability</strong> adds contributions from separate cases. If a discrete variable X divides the sample space into possible values, then:</p>
+
+\[P(B)=\sum_xP(B\mid X=x)P(X=x),\]
+
+<p>where terms with zero probability can be omitted.</p>
+
 <h3 id="55-expectation-and-variance">5.5 Expectation and variance</h3>
 
-<p>Expectation:</p>
+<p>The <strong>expectation</strong> is a probability-weighted average.</p>
 
-<d-math block="">
-E[X]
-=
-\sum_xxP(X=x)
-\qquad\text{(discrete)},
-</d-math>
-<d-math block="">
-E[X]
-=
-\int xf(x)\,dx
-\qquad\text{(continuous)}.
-</d-math>
-<p>Variance:</p>
+<p>For a discrete random variable:</p>
 
-<d-math block="">
-\operatorname{Var}(X)
-=
-E[(X-E[X])^2],
-</d-math>
-<p>equivalently,</p>
+\[E[X]=\sum_x xP(X=x).\]
 
-<d-math block="">
-\operatorname{Var}(X)
-=
-E[X^2]-E[X]^2.
-</d-math>
-<p><strong>Beyond the slides: why the two variance formulas agree.</strong> Let $\mu=E[X]$. Expanding the square,</p>
+<p>For a random variable with density f:</p>
 
-<d-math block="">
-E[(X-\mu)^2]
-=
-E[X^2]-2\mu E[X]+\mu^2
-=
-E[X^2]-\mu^2.
-</d-math>
+\[E[X]=\int_{-\infty}^{\infty}xf(x)\,dx.\]
+
+<p>The <strong>variance</strong> measures the expected squared distance from the mean:</p>
+
+\[\mathrm{Var}(X)=E[(X-E[X])^2].\]
+
+<p>An equivalent expression is:</p>
+
+\[\mathrm{Var}(X)=E[X^2]-(E[X])^2.\]
+
+<p>To see why, let mu = E[X] and expand the square:</p>
+
+\[E[(X-\mu)^2]=E[X^2]-2\mu E[X]+\mu^2=E[X^2]-\mu^2.\]
+
+<p>The standard deviation is the square root of the variance. Unlike variance, it has the same units as X.</p>
+
 <h3 id="56-linearity-of-expectation">5.6 Linearity of expectation</h3>
 
-<p>For constants $a,b$,</p>
+<p>Expectation distributes over addition and multiplication by constants:</p>
 
-<d-math block="">
-E[aX+b]
-=
-aE[X]+b.
-</d-math>
-<p>For multiple random variables,</p>
+\[E[aX+b]=aE[X]+b,\]
 
-<d-math block="">
-E[X_1+X_2]
-=
-E[X_1]+E[X_2].
-</d-math>
-<p><strong>In lecture.</strong> Independence is <strong>not</strong> required for linearity of expectation. Independence matters for variance:</p>
+<p>and</p>
 
-<d-math block="">
-\operatorname{Var}(aX+b)=a^2\operatorname{Var}(X),
-</d-math>
-<d-math block="">
-\operatorname{Var}(X_1+X_2)
-=
-\operatorname{Var}(X_1)
-+
-\operatorname{Var}(X_2)
-+
-2\operatorname{Cov}(X_1,X_2).
-</d-math>
-<p>Thus variances add when $\operatorname{Cov}(X_1,X_2)=0$, as for independent variables.</p>
+\[E[X+Y]=E[X]+E[Y].\]
 
-<p>For the sample mean,</p>
+<p>These rules do not require independence, assuming the expectations exist.</p>
 
-<d-math block="">
-\operatorname{Var}(\bar X_n)
-=
-\frac{\sigma^2}{n},
-</d-math>
-<p>which gives the standard error $\sigma/n^{1/2}$ used in the CLT.</p>
+<p>Variance behaves differently:</p>
 
-<h3 id="57-expectation-of-functions">5.7 Expectation of functions</h3>
+\[\mathrm{Var}(aX+b)=a^2\mathrm{Var}(X).\]
 
-<p>For a function $g$,</p>
+<p>Adding a constant changes the center but not the spread. Multiplying by a scales deviations by a, so squared deviations are multiplied by a squared.</p>
 
-<d-math block="">
-E[g(X)]
-=
-\sum_xg(x)P(X=x)
-\qquad\text{(discrete)},
-</d-math>
-<d-math block="">
-E[g(X)]
-=
-\int g(x)f(x)\,dx
-\qquad\text{(continuous)}.
-</d-math>
-<p>Discrete example: if $X\sim\operatorname{Bernoulli}(\theta)$ and $g(X)=X^2$,</p>
+<p>For two variables:</p>
 
-<d-math block="">
-E[g(X)]
-=
-1^2\theta+0^2(1-\theta)
-=
-\theta.
-</d-math>
-<p>Continuous example: if $X\sim\operatorname{Uniform}(0,1)$ and $g(X)=X^2$,</p>
+\[\mathrm{Var}(X+Y)=\mathrm{Var}(X)+\mathrm{Var}(Y)+2\mathrm{Cov}(X,Y).\]
 
-<d-math block="">
-E[g(X)]
-=
-\int_0^1x^2\,dx
-=
-\frac{1}{3}.
-</d-math>
-<h3 id="58-variance-of-functions">5.8 Variance of functions</h3>
+<p>Variances therefore add when the covariance is zero, including when the variables are independent and have finite variances.</p>
 
-<d-math block="">
-\operatorname{Var}(g(X))
-=
-E[(g(X)-E[g(X)])^2]
-=
-E[g(X)^2]-(E[g(X)])^2.
-</d-math>
-<p><strong>Beyond the slides: finishing the two examples.</strong></p>
+<p>This gives the sample-mean variance formula for independent observations with common variance:</p>
 
-<p>For Bernoulli $X$, since $X^4=X$ when $X\in{0,1}$,</p>
+\[\mathrm{Var}(\bar X_n)=\frac{1}{n^2}\sum_{i=1}^{n}\mathrm{Var}(X_i)=\frac{\sigma^2}{n}.\]
 
-<d-math block="">
-\operatorname{Var}(X^2)
-=
-\theta-\theta^2
-=
-\theta(1-\theta).
-</d-math>
-<p>For $X\sim\operatorname{Uniform}(0,1)$,</p>
+<h3 id="57-expectations-of-functions">5.7 Expectations of functions</h3>
 
-<d-math block="">
-E[X^4]
-=
-\int_0^1x^4\,dx
-=
-\frac15,
-</d-math>
-<p>so</p>
+<p>To calculate the expectation of a transformed variable, apply the function to each value before weighting by its probability:</p>
 
-<d-math block="">
-\operatorname{Var}(X^2)
-=
-\frac15-\frac19
-=
-\frac{4}{45}
-\approx0.089.
-</d-math>
+\[E[g(X)]=\sum_xg(x)P(X=x).\]
+
+<p>For a continuous density:</p>
+
+\[E[g(X)]=\int_{-\infty}^{\infty}g(x)f(x)\,dx.\]
+
+<p>In general, taking an expectation and applying a nonlinear function cannot be swapped.</p>
+
+<p>For example, if X is uniform on [0, 1]:</p>
+
+\[E[X^2]=\int_0^1x^2\,dx=\frac13.\]
+
+<p>But:</p>
+
+\[(E[X])^2=\left(\frac12\right)^2=\frac14.\]
+
+<p>These are different quantities.</p>
+
+<p>For Bernoulli X, squaring does not change its value because both 0 squared and 1 squared equal the original value. Therefore:</p>
+
+\[E[X^2]=E[X]=\theta.\]
+
+<h3 id="58-variances-of-functions">5.8 Variances of functions</h3>
+
+<p>We can apply the variance formula to a transformed variable:</p>
+
+\[\mathrm{Var}(g(X))=E[g(X)^2]-(E[g(X)])^2.\]
+
+<p>For Bernoulli X, the variables X squared and X are identical, so:</p>
+
+\[\mathrm{Var}(X^2)=\theta(1-\theta).\]
+
+<p>For X uniform on [0, 1], we already found that E[X squared] = 1/3. We also need:</p>
+
+\[E[X^4]=\int_0^1x^4\,dx=\frac15.\]
+
+<p>Therefore:</p>
+
+\[\mathrm{Var}(X^2)=\frac15-\left(\frac13\right)^2=\frac{4}{45}.\]
+
 <h3 id="59-covariance-and-correlation">5.9 Covariance and correlation</h3>
 
-<p>Covariance:</p>
+<p><strong>Covariance</strong> describes how two variables vary together:</p>
 
-<d-math block="">
-\operatorname{Cov}(X,Y)
-=
-E[(X-E[X])(Y-E[Y])]
-=
-E[XY]-E[X]E[Y].
-</d-math>
-<p>Properties:</p>
+\[\mathrm{Cov}(X,Y)=E[(X-E[X])(Y-E[Y])].\]
 
-<d-math block="">
-\operatorname{Cov}(X,X)=\operatorname{Var}(X).
-</d-math>
-<p>If $X,Y$ are independent,</p>
+<p>Equivalently:</p>
 
-<d-math block="">
-\operatorname{Cov}(X,Y)=0.
-</d-math>
-<p>Correlation:</p>
+\[\mathrm{Cov}(X,Y)=E[XY]-E[X]E[Y].\]
 
-<d-math block="">
-\rho(X,Y)
-=
-\frac{\operatorname{Cov}(X,Y)}
-{\left(\operatorname{Var}(X)\operatorname{Var}(Y)\right)^{1/2}}
-\in[-1,1].
-</d-math>
-<ul>
-  <li>$\rho=1$: perfect positive linear relationship.</li>
-  <li>$\rho=0$: no linear correlation.</li>
-  <li>$\rho=-1$: perfect negative linear relationship.</li>
-</ul>
+<p>Positive covariance indicates that above-average values tend to occur together. Negative covariance indicates that above-average values of one variable tend to accompany below-average values of the other.</p>
 
-<p><strong>Beyond the slides: the converse is false.</strong> Zero covariance does not imply independence. If $X\sim\operatorname{Uniform}(-1,1)$ and $Y=X^2$, then $Y$ is completely determined by $X$, yet</p>
+<p>Covariance depends on the variables’ units. <strong>Correlation</strong> removes that scale dependence:</p>
 
-<d-math block="">
-\operatorname{Cov}(X,Y)
-=
-E[X^3]-E[X]E[X^2]
-=
-0.
-</d-math>
-<p>Correlation detects linear dependence, not every kind of dependence.</p>
+\[\rho(X,Y)=\frac{\mathrm{Cov}(X,Y)}{\sqrt{\mathrm{Var}(X)\mathrm{Var}(Y)}}.\]
+
+<p>This requires finite, positive variances.</p>
+
+<p>Correlation lies between −1 and 1. Values of 1 and −1 indicate perfect positive and negative linear relationships, respectively. Zero correlation means there is no linear correlation, but other relationships can still exist.</p>
+
+<p>For example, let X be uniform on [−1, 1] and let Y = X squared. Knowing X completely determines Y, so they are dependent. However:</p>
+
+\[\mathrm{Cov}(X,Y)=E[X^3]-E[X]E[X^2]=0.\]
+
+<p>The positive and negative parts cancel because the distribution of X is symmetric.</p>
+
+<p>Thus independence implies zero covariance when the relevant moments exist, but zero covariance does not generally imply independence.</p>
 
 <h3 id="510-bayes-rule">5.10 Bayes’ rule</h3>
 
-<d-math block="">
-P(A\mid B)
-=
-\frac{P(B\mid A)P(A)}{P(B)}
-=
-\frac{\text{likelihood}\times\text{prior}}{\text{evidence}}.
-</d-math>
-<p>For a medical test,</p>
+<p>Bayes’ rule lets us reverse the direction of a conditional probability:</p>
 
-<d-math block="">
-P(\text{disease}\mid\text{positive})
-=
-\frac{
-P(\text{positive}\mid\text{disease})P(\text{disease})
-}{
-P(\text{positive})
-}.
-</d-math>
-<p><strong>Beyond the slides: plugging in numbers.</strong> Suppose 1% of people have the disease, the test catches 99% of cases, and the false-positive rate is 5%.</p>
+\[P(A\mid B)=\frac{P(B\mid A)P(A)}{P(B)},\qquad P(B)&gt;0.\]
 
-<d-math block="">
-P(+)
-=
-0.99(0.01)+0.05(0.99)
-=
-0.0594.
-</d-math>
-<p>Therefore,</p>
+<p>The prior P(A) describes what we know before observing B. The likelihood P(B given A) describes how compatible B is with A. The denominator accounts for all ways B could occur.</p>
 
-<d-math block="">
-P(D\mid+)
-=
-\frac{0.99\times0.01}{0.0594}
-\approx0.167.
-</d-math>
-<p>The prior/base rate matters here: MAP incorporates prior information, while MLE uses the likelihood alone.</p>
+<h4 id="a-hypothetical-screening-example">A hypothetical screening example</h4>
+
+<p>Suppose 1% of a population has a condition. A test returns positive for 99% of people with the condition and for 5% of people without it.</p>
+
+<p>Let D mean that the condition is present and + mean a positive test. Then:</p>
+
+\[P(+)=P(+\mid D)P(D)+P(+\mid D^c)P(D^c).\]
+
+<p>Substituting:</p>
+
+\[P(+)=0.99(0.01)+0.05(0.99)=0.0594.\]
+
+<p>Therefore:</p>
+
+\[P(D\mid +)=\frac{0.99(0.01)}{0.0594}\approx0.167.\]
+
+<p>A count-based explanation makes this easier to see. In a hypothetical population of 10,000, 100 have the condition and 99 of them test positive. Of the 9,900 without it, 495 test positive. That gives 594 positive results, of which 99 are true positives.</p>
+
+<p>The probability of a positive test given the condition is therefore very different from the probability of the condition given a positive test. The base rate matters.</p>
 
 <hr />
 
 <h2 id="6-estimation-methods">6. Estimation Methods</h2>
 
-<h3 id="61-introduction-to-estimation">6.1 Introduction to estimation</h3>
+<h3 id="61-what-are-we-estimating">6.1 What are we estimating?</h3>
 
-<p>The goal of estimation is to infer unknown parameters $\theta$ from observed data.</p>
+<p>A statistical model contains unknown parameters. <strong>Estimation</strong> uses observed data to infer their values.</p>
 
-<p><strong>Types of estimation:</strong></p>
+<p>A <strong>point estimate</strong> gives one value, such as an estimated probability of heads. An <strong>interval estimate</strong> describes uncertainty through a range.</p>
 
-<ul>
-  <li><strong>Point estimation:</strong> a single value, such as an MLE.</li>
-  <li><strong>Interval estimation:</strong> a range of plausible values, such as a confidence interval.</li>
-</ul>
+<p>For independent, identically distributed observations with finite, positive variance, a large-sample approximate 95% confidence interval for the population mean is:</p>
 
-<p><strong>Common methods:</strong></p>
+\[\bar x\pm1.96\frac{s}{\sqrt{n}},\]
 
-<ul>
-  <li>Maximum Likelihood Estimation (MLE)</li>
-  <li>Maximum A Posteriori (MAP)</li>
-  <li>Method of Moments</li>
-</ul>
+<p>when the normal approximation is adequate.</p>
 
-<p><strong>Beyond the slides: the two methods not covered in detail.</strong></p>
+<p>The 95% refers to the long-run coverage of the procedure: across repeated samples, about 95% of intervals constructed this way would contain the fixed population mean.</p>
 
-<p>For a large-sample mean, an approximate 95% confidence interval is</p>
+<p>Another approach, the <strong>method of moments</strong>, matches sample moments to theoretical moments. For Bernoulli data, E[X] = theta, so matching the sample mean gives:</p>
 
-<d-math block="">
-\bar x \pm 1.96\frac{s}{n^{1/2}},
-</d-math>
-<p>using the sample standard deviation $s$ when $\sigma$ is unknown.</p>
+\[\hat\theta_{\mathrm{MoM}}=\bar x.\]
 
-<p>For the <strong>method of moments</strong>, set theoretical moments equal to sample moments and solve for the parameter. For Bernoulli data,</p>
+<h3 id="62-maximum-likelihood-estimation">6.2 Maximum Likelihood Estimation</h3>
 
-<d-math block="">
-E[X]=\theta
-\quad\Rightarrow\quad
-\hat\theta_{\mathrm{MoM}}=\bar x.
-</d-math>
-<h3 id="62-maximum-likelihood-estimation-mle">6.2 Maximum Likelihood Estimation (MLE)</h3>
+<p><strong>Maximum likelihood estimation</strong>, or MLE, chooses the parameter values that make the observed data most likely under the model:</p>
 
-<p>The MLE is</p>
+\[\hat\theta_{\mathrm{MLE}}=\arg\max_\theta L(\theta).\]
 
-<d-math block="">
-\hat{\theta}_{\mathrm{MLE}}
-=
-\arg\max_{\theta}L(\theta),
-</d-math>
-<p>where $L(\theta)$ is the probability mass or probability density of the observed data given $\theta$, viewed as a function of $\theta$.</p>
+<p>The likelihood treats the observations as fixed and varies theta. It is not a probability distribution over theta.</p>
+
+<p>For continuous observations, the likelihood uses densities rather than point probabilities.</p>
 
 <h4 id="bernoulli-example">Bernoulli example</h4>
 
-<p>For the observed data</p>
+<p>Suppose we observe:</p>
 
-<d-math block="">
-\{x_i\}_{i=1}^{5}=\{1,0,1,1,0\},
-</d-math>
-<p>modeled as i.i.d. Bernoulli observations with $P(X=1\mid\theta)=\theta$,</p>
+\[(1,0,1,1,0).\]
 
-<d-math block="">
-L(\theta)
-=
-\prod_i
-\theta^{x_i}(1-\theta)^{1-x_i}.
-</d-math>
-<p>The log-likelihood is</p>
+<p>Assuming independent Bernoulli observations, the likelihood is:</p>
 
-<d-math block="">
-\ell(\theta)
-=
-\log L(\theta)
-=
-\sum_{i=1}^{n}
-\left[
-x_i\log\theta
-+
-(1-x_i)\log(1-\theta)
-\right].
-</d-math>
-<p>Let</p>
+\[L(\theta)=\prod_{i=1}^{n}\theta^{x_i}(1-\theta)^{1-x_i}.\]
 
-<d-math block="">
-k=\sum_i x_i.
-</d-math>
-<p>Then</p>
+<p>Let k be the number of ones. We can collect the factors:</p>
 
-<d-math block="">
-\ell(\theta)
-=
-k\log\theta+(n-k)\log(1-\theta),
-</d-math>
-<p>and</p>
+\[L(\theta)=\theta^k(1-\theta)^{n-k}.\]
 
-<d-math block="">
-\frac{d\ell}{d\theta}
-=
-\frac{k}{\theta}
--
-\frac{n-k}{1-\theta}.
-</d-math>
-<p>Setting the derivative to zero gives</p>
+<p>Taking the logarithm gives:</p>
 
-<d-math block="">
-\hat\theta_{\mathrm{MLE}}
-=
-\frac{k}{n}.
-</d-math>
-<p>For the dataset above, $k=3$ and $n=5$, so</p>
+\[\ell(\theta)=k\log\theta+(n-k)\log(1-\theta).\]
 
-<d-math block="">
-\hat\theta_{\mathrm{MLE}}
-=
-\frac35
-=
-0.6.
-</d-math>
-<p><strong>Beyond the slides: why take the log, and why it matters for DL.</strong></p>
+<p>For an interior value of theta, its derivative is:</p>
 
-<ul>
-  <li><code class="language-plaintext highlighter-rouge">log</code> is strictly increasing, so it does not change the location of the maximum.</li>
-  <li>It converts products into sums, which are easier to differentiate.</li>
-  <li>Products of many probabilities can numerically underflow, while sums of log-probabilities are more stable.</li>
-  <li>For a Bernoulli model, minimizing negative log-likelihood gives binary cross-entropy. Many common deep-learning losses have negative-log-likelihood interpretations. <d-cite key="goodfellow2016"></d-cite></li>
-</ul>
+\[\frac{d\ell}{d\theta}=\frac{k}{\theta}-\frac{n-k}{1-\theta}.\]
 
-<p>The lecture also notes that the MLE:</p>
+<p>When both outcomes occur, setting this equal to zero gives:</p>
 
-<ul>
-  <li>does not always exist,</li>
-  <li>is not necessarily unique,</li>
-  <li>is not necessarily admissible.<d-footnote>"Admissible" means that there is no other estimator with lower or equal risk for every parameter value and strictly lower risk for at least one.</d-footnote></li>
-</ul>
+\[k(1-\theta)=(n-k)\theta,\]
 
-<h3 id="63-maximum-a-posteriori-map-estimation">6.3 Maximum A Posteriori (MAP) estimation</h3>
+<p>so:</p>
 
-<p>MAP selects the parameter that maximizes the posterior:</p>
+\[\hat\theta_{\mathrm{MLE}}=\frac{k}{n}.\]
 
-<d-math block="">
-\hat\theta_{\mathrm{MAP}}
-=
-\arg\max_{\theta}
-P(\theta\mid\text{data})
-=
-\arg\max_{\theta}
-P(\text{data}\mid\theta)P(\theta).
-</d-math>
-<p>The evidence $P(\text{data})$ can be dropped from the argmax because it does not depend on $\theta$.</p>
+<p>Our example has three ones in five observations:</p>
 
-<ul>
-  <li>$P(\text{data}\mid\theta)$ is the <strong>likelihood</strong>.</li>
-  <li>$P(\theta)$ is the <strong>prior</strong>.</li>
-</ul>
+\[\hat\theta_{\mathrm{MLE}}=\frac35=0.6.\]
 
-<p>MLE ignores $P(\theta)$; MAP incorporates prior information.</p>
+<p>If every observation is 1, the maximum occurs at theta = 1. If every observation is 0, it occurs at theta = 0, provided those endpoints belong to the parameter space.</p>
 
-<p><strong>Beyond the slides: MAP for the Bernoulli example.</strong> With a Beta$(\alpha,\beta)$ prior,</p>
+<h4 id="why-use-the-log-likelihood">Why use the log-likelihood?</h4>
 
-<d-math block="">
-P(\theta)
-\propto
-\theta^{\alpha-1}(1-\theta)^{\beta-1}.
-</d-math>
-<p>The posterior is proportional to</p>
+<p>The logarithm is strictly increasing, so it preserves the location of the maximum. It also turns products into sums, making differentiation easier and avoiding the numerical underflow that can occur when multiplying many small probabilities.</p>
 
-<d-math block="">
-\theta^{k+\alpha-1}(1-\theta)^{n-k+\beta-1},
-</d-math>
-<p>and, when the posterior has an interior mode, the MAP estimate is</p>
+<p>For binary outcomes, the average negative log-likelihood becomes binary cross-entropy:</p>
 
-<d-math block="">
-\hat\theta_{\mathrm{MAP}}
-=
-\frac{k+\alpha-1}{n+\alpha+\beta-2}.
-</d-math>
-<p>With Beta$(2,2)$ and $k=3,n=5$,</p>
+\[-\frac1n\sum_{i=1}^{n}\left[x_i\log\theta+(1-x_i)\log(1-\theta)\right].\]
 
-<d-math block="">
-\hat\theta_{\mathrm{MAP}}
-=
-\frac47
-\approx0.571.
-</d-math>
-<figure id="figure-mle-map" class="l-body-outset">
-  <div class="row">
-    <div class="col three">
-      <img src="/dgm-fall-2026/assets/img/notes/lecture-03/figure2-mle-map.png" />
-    </div>
-  </div>
-  <figcaption>
-    <strong>Figure 2. MLE vs. MAP for the dataset {1, 0, 1, 1, 0}.</strong>
-    The likelihood peaks at the MLE, while the Beta(2,2) prior shifts the posterior mode toward 0.5.
-  </figcaption>
-</figure>
+<p>This connects statistical estimation to a loss function used in machine learning.</p>
 
-<h3 id="64-regularization-is-map">6.4 Regularization is MAP</h3>
+<p>MLE is not guaranteed to exist or be unique for every model and dataset. It is also not always admissible: under a specified loss, another estimator may have no greater expected loss at any parameter value and strictly smaller expected loss at some values.</p>
 
-<p>A regularized maximum-likelihood objective adds a penalty:</p>
+<h3 id="63-maximum-a-posteriori-estimation">6.3 Maximum A Posteriori estimation</h3>
 
-<d-math block="">
-\hat\theta_{\mathrm{reg}}
-=
-\arg\max_{\theta}
-\left[
-\log L(\theta)-\lambda R(\theta)
-\right].
-</d-math>
-<p>If</p>
+<p><strong>Maximum a posteriori estimation</strong>, or MAP, combines the likelihood with a prior distribution on the parameters.</p>
 
-<d-math block="">
-P(\theta)\propto e^{-\lambda R(\theta)},
-</d-math>
-<p>then</p>
+<p>Bayes’ rule gives:</p>
 
-<d-math block="">
-\hat\theta_{\mathrm{MAP}}
-=
-\arg\max_{\theta}
-\left[
-\log L(\theta)+\log P(\theta)
-\right]
-=
-\arg\max_{\theta}
-\left[
-\log L(\theta)-\lambda R(\theta)
-\right].
-</d-math>
-<p>Thus regularization can be interpreted as MAP estimation under a corresponding prior. <d-cite key="bishop2006"></d-cite></p>
+\[p(\theta\mid\mathrm{data})\propto p(\mathrm{data}\mid\theta)p(\theta).\]
 
-<hr />
+<p>MAP selects the posterior’s mode:</p>
+
+\[\hat\theta_{\mathrm{MAP}}=\arg\max_\theta p(\mathrm{data}\mid\theta)p(\theta).\]
+
+<p>The evidence can be omitted from this maximization because it does not depend on theta.</p>
+
+<p>MLE asks which parameter best fits the observed data through the likelihood. MAP also accounts for which parameter values the prior favors.</p>
+
+<h4 id="returning-to-the-coin-example">Returning to the coin example</h4>
+
+<p>A Beta prior is useful for a probability because its support is between 0 and 1:</p>
+
+\[p(\theta)\propto\theta^{\alpha-1}(1-\theta)^{\beta-1}.\]
+
+<p>Combining it with the Bernoulli likelihood gives:</p>
+
+\[p(\theta\mid\mathrm{data})\propto\theta^{k+\alpha-1}(1-\theta)^{n-k+\beta-1}.\]
+
+<p>The posterior is a Beta distribution with parameters k + alpha and n − k + beta.</p>
+
+<p>When both posterior parameters exceed 1, its unique interior mode is:</p>
+
+\[\hat\theta_{\mathrm{MAP}}=\frac{k+\alpha-1}{n+\alpha+\beta-2}.\]
+
+<p>Using a Beta(2, 2) prior with three ones in five observations gives:</p>
+
+\[\hat\theta_{\mathrm{MAP}}=\frac{3+2-1}{5+2+2-2}=\frac47\approx0.571.\]
+
+<p>The MLE was 0.6. The MAP estimate is closer to 0.5 because this prior favors probabilities near the middle.</p>
+
+<p>MAP is a posterior mode, not a posterior mean. In this example, the posterior is Beta(5, 4), whose mean is 5/9. Different summaries answer different questions.</p>
+
+<p><img src="../assets/img/notes/lecture-03/figure2-mle-map.png" alt="Comparison of the likelihood, prior, and posterior" /></p>
+
+<p><em>Figure 2. The likelihood peaks at 0.6, while the Beta(2, 2) prior shifts the posterior mode toward 0.5.</em></p>
+
+<h3 id="64-regularization-as-map">6.4 Regularization as MAP</h3>
+
+<p>A regularized likelihood objective penalizes some parameter values:</p>
+
+\[\hat\theta_{\mathrm{reg}}=\arg\max_\theta\left[\log L(\theta)-\lambda R(\theta)\right].\]
+
+<p>Here, R is the penalty and lambda controls its strength.</p>
+
+<p>If the prior has the form:</p>
+
+\[p(\theta)\propto\exp(-\lambda R(\theta)),\]
+
+<p>then its log contributes:</p>
+
+\[\log p(\theta)=-\lambda R(\theta)+\mathrm{constant}.\]
+
+<p>Maximizing the log-posterior therefore gives the same objective as regularized maximum likelihood.</p>
+
+<p>This interpretation requires that the proposed prior can be normalized. It gives a statistical explanation for the penalty: we are expressing a preference for some parameter values before observing the data.</p>
 
 <h2 id="7-linear-regression">7. Linear Regression</h2>
 
-<h3 id="71-model-definition">7.1 Model definition</h3>
+<h3 id="71-the-model">7.1 The model</h3>
 
-<p>Linear regression is written as</p>
+<p>Linear regression predicts a numerical response using a weighted combination of features:</p>
 
-<d-math block="">
-\mathbf{y}
-=
-\mathbf{X}\boldsymbol{\beta}
-+
-\boldsymbol{\epsilon},
-</d-math>
-<p>where</p>
+\[\mathbf{y}=\mathbf{X}\boldsymbol{\beta}+\boldsymbol{\epsilon}.\]
 
-<ul>
-  <li>$\mathbf{y}$ is the response variable, $n\times1$;</li>
-  <li>$\mathbf{X}$ is the design matrix, $n\times m$;</li>
-  <li>$\boldsymbol{\beta}$ is the coefficient vector, $m\times1$;</li>
-  <li>$\boldsymbol{\epsilon}$ is the error term, often modeled with Gaussian noise.</li>
-</ul>
+<p>The design matrix X has shape n by m. The coefficient vector beta has m entries, and the response vector y has n entries. The error vector represents variation not captured by the linear prediction.</p>
 
-<p>The goal is to estimate $\boldsymbol{\beta}$. An intercept can be included by adding a column of ones to $\mathbf{X}$.</p>
+<p>The fitted predictions are:</p>
+
+\[\hat{\mathbf{y}}=\mathbf{X}\hat{\boldsymbol{\beta}}.\]
+
+<p>An intercept can be included by adding a column of ones to X.</p>
 
 <h3 id="72-evaluation-metrics">7.2 Evaluation metrics</h3>
 
-<p><strong>Coefficient of determination:</strong></p>
+<p>A residual is the observed response minus its prediction:</p>
 
-<d-math block="">
-R^2
-=
-1-
-\frac{SS_{\mathrm{residual}}}{SS_{\mathrm{total}}},
-</d-math>
-<p>where</p>
+\[e_i=y_i-\hat y_i.\]
 
-<d-math block="">
-SS_{\mathrm{residual}}
-=
-\sum_i(y_i-\hat y_i)^2
-</d-math>
-<p>and</p>
+<p><strong>Mean squared error</strong> averages squared residuals:</p>
 
-<d-math block="">
-SS_{\mathrm{total}}
-=
-\sum_i(y_i-\bar y)^2.
-</d-math>
-<p>It measures the proportion of variance in $y$ explained by the model.</p>
+\[\mathrm{MSE}=\frac1n\sum_{i=1}^{n}(y_i-\hat y_i)^2.\]
 
-<p><strong>Mean Squared Error (MSE):</strong></p>
+<p><strong>Mean absolute error</strong> averages their absolute values:</p>
 
-<d-math block="">
-\mathrm{MSE}
-=
-\frac1n
-\sum_i(y_i-\hat y_i)^2.
-</d-math>
-<p><strong>Mean Absolute Error (MAE):</strong><d-footnote>The lecture slide labels the absolute-error formula "MSE"; the expression itself is the MAE.</d-footnote></p>
+\[\mathrm{MAE}=\frac1n\sum_{i=1}^{n}|y_i-\hat y_i|.\]
 
-<d-math block="">
-\mathrm{MAE}
-=
-\frac1n
-\sum_i|y_i-\hat y_i|.
-</d-math>
+<p>Squaring gives large errors more influence. An error of 4 contributes 16 to squared error, compared with 4 to absolute error.</p>
 
-<p><strong>Beyond the slides.</strong> MSE penalizes large errors more heavily because errors are squared, while MAE is more robust to large outliers. RMSE,</p>
+<p>MAE has the same units as the response. MSE has squared units. Taking its square root gives <strong>root mean squared error</strong>:</p>
 
-<d-math block="">
-\mathrm{RMSE}=(\mathrm{MSE})^{1/2},
-</d-math>
-<p>has the same units as $y$.</p>
+\[\mathrm{RMSE}=\sqrt{\mathrm{MSE}}.\]
 
-<h3 id="73-ordinary-least-squares-ols">7.3 Ordinary Least Squares (OLS)</h3>
+<h4 id="worked-example">Worked example</h4>
 
-<p>The OLS objective is</p>
+<p>Suppose the true values are [1, 2, 3], and predictions are [1, 2, 5]. The residuals are [0, 0, −2].</p>
 
-<d-math block="">
-\hat{\boldsymbol{\beta}}_{\mathrm{OLS}}
-=
-\arg\min_{\boldsymbol{\beta}}
-\|\mathbf{y}-\mathbf{X}\boldsymbol{\beta}\|_2^2.
-</d-math>
-<p>Residuals are</p>
+<p>Therefore:</p>
 
-<d-math block="">
-e_i
-=
-y_i-\hat y_i.
-</d-math>
-<p>When the inverse exists, the familiar closed-form expression is</p>
+\[\mathrm{MAE}=\frac23,\qquad \mathrm{MSE}=\frac43,\qquad \mathrm{RMSE}=\sqrt{\frac43}.\]
 
-<d-math block="">
-\hat{\boldsymbol{\beta}}_{\mathrm{OLS}}
-=
-(\mathbf{X}^{\top}\mathbf{X})^{-1}
-\mathbf{X}^{\top}\mathbf{y}.
-</d-math>
-<p><strong>Beyond the slides: deriving the OLS solution.</strong></p>
+<h4 id="understanding-r-squared">Understanding R-squared</h4>
 
-<p>Expand the objective:</p>
+<p>R-squared compares the model’s squared error with the squared error from predicting the mean of the evaluated responses:</p>
 
-<d-math block="">
-\|\mathbf{y}-\mathbf{X}\boldsymbol{\beta}\|^2
-=
-\mathbf{y}^{\top}\mathbf{y}
--
-2\boldsymbol{\beta}^{\top}\mathbf{X}^{\top}\mathbf{y}
-+
-\boldsymbol{\beta}^{\top}\mathbf{X}^{\top}\mathbf{X}\boldsymbol{\beta}.
-</d-math>
-<p>Taking the gradient and setting it to zero gives the normal equations:</p>
+\[R^2=1-\frac{\sum_i(y_i-\hat y_i)^2}{\sum_i(y_i-\bar y)^2}.\]
 
-<d-math block="">
--2\mathbf{X}^{\top}\mathbf{y}
-+
-2\mathbf{X}^{\top}\mathbf{X}\boldsymbol{\beta}
-=
-0,
-</d-math>
-<p>so</p>
+<p>A value of 1 means perfect predictions. A value of 0 means the model matches the mean-prediction baseline’s squared error. A negative value means it performs worse than that baseline.</p>
 
-<d-math block="">
-\mathbf{X}^{\top}\mathbf{X}\boldsymbol{\beta}
-=
-\mathbf{X}^{\top}\mathbf{y}.
-</d-math>
-<p>In code, use a least-squares solver such as <code class="language-plaintext highlighter-rouge">np.linalg.lstsq</code> or <code class="language-plaintext highlighter-rouge">torch.linalg.lstsq</code> rather than explicitly forming a matrix inverse.</p>
+<p>In our example, the mean response is 2. The baseline’s squared error is:</p>
 
-<p><strong>OLS is MLE under independent Gaussian noise.</strong> If</p>
+\[(1-2)^2+(2-2)^2+(3-2)^2=2.\]
 
-<d-math block="">
-y_i
-=
-\mathbf{x}_i^{\top}\boldsymbol{\beta}
-+
-\epsilon_i,
-\qquad
-\epsilon_i\sim\mathcal{N}(0,\sigma^2),
-</d-math>
-<p>then</p>
+<p>The model’s squared error is 4, so:</p>
 
-<d-math block="">
-\log L(\boldsymbol{\beta})
-=
--\frac{1}{2\sigma^2}
-\sum_i
-(y_i-\mathbf{x}_i^{\top}\boldsymbol{\beta})^2
-+
-\text{const}.
-</d-math>
-<p>Maximizing the likelihood is therefore equivalent to minimizing squared error. <d-cite key="hastie2009"></d-cite></p>
+\[R^2=1-\frac42=-1.\]
 
-<h3 id="74-regularization-in-linear-regression-map">7.4 Regularization in linear regression (MAP)</h3>
+<p>R-squared is therefore not always between zero and one.</p>
 
-<p><strong>Ridge regression (L2 regularization):</strong></p>
+<p>For OLS fitted with an intercept, training-set R-squared is between zero and one when the responses have nonzero variation. It can be negative on held-out data. If the responses are all identical, the denominator is zero and the formula is undefined.</p>
 
-<d-math block="">
-\hat{\boldsymbol{\beta}}_{\mathrm{ridge}}
-=
-\arg\min_{\boldsymbol{\beta}}
-\|\mathbf{y}-\mathbf{X}\boldsymbol{\beta}\|_2^2
-+
-\lambda\|\boldsymbol{\beta}\|_2^2.
-</d-math>
-<p>A Gaussian prior on the coefficients gives the MAP interpretation:</p>
+<p>To assess generalization, evaluate on data that were not used to fit the model.</p>
 
-<d-math block="">
-\boldsymbol{\beta}
-\sim
-\mathcal{N}
-\left(
-0,
-\frac{\sigma^2}{\lambda}I
-\right),
-</d-math>
-<p>with</p>
+<h3 id="73-ordinary-least-squares">7.3 Ordinary Least Squares</h3>
 
-<d-math block="">
-P(\boldsymbol{\beta}\mid\mathbf{y})
-\propto
-P(\mathbf{y}\mid\boldsymbol{\beta})
-P(\boldsymbol{\beta}).
-</d-math>
-<p><strong>Lasso regression (L1 regularization):</strong></p>
+<p><strong>Ordinary least squares</strong>, or OLS, chooses coefficients that minimize the sum of squared residuals:</p>
 
-<d-math block="">
-\hat{\boldsymbol{\beta}}_{\mathrm{lasso}}
-=
-\arg\min_{\boldsymbol{\beta}}
-\|\mathbf{y}-\mathbf{X}\boldsymbol{\beta}\|_2^2
-+
-\lambda\|\boldsymbol{\beta}\|_1.
-</d-math>
-<p>This corresponds to a Laplace prior on each coefficient, with the exact scale depending on the chosen objective parameterization. <d-cite key="hastie2009"></d-cite></p>
+\[\hat{\boldsymbol{\beta}}_{\mathrm{OLS}}=\arg\min_{\boldsymbol{\beta}}\|\mathbf{y}-\mathbf{X}\boldsymbol{\beta}\|_2^2.\]
 
-<figure id="figure-ridge-lasso" class="l-body-outset">
-  <div class="row">
-    <div class="col three">
-      <img src="/dgm-fall-2026/assets/img/notes/lecture-03/figure3-ridge-lasso.png" />
-    </div>
-  </div>
-  <figcaption>
-    <strong>Figure 3. Ridge and lasso priors and penalties.</strong>
-    A Gaussian prior leads to a quadratic L2 penalty, while a Laplace prior leads to an L1 penalty with a sharp corner at zero.
-  </figcaption>
-</figure>
+<p>Expanding gives:</p>
+
+\[J(\boldsymbol{\beta})=\mathbf{y}^{\top}\mathbf{y}-2\boldsymbol{\beta}^{\top}\mathbf{X}^{\top}\mathbf{y}+\boldsymbol{\beta}^{\top}\mathbf{X}^{\top}\mathbf{X}\boldsymbol{\beta}.\]
+
+<p>Taking the gradient and setting it to zero:</p>
+
+\[-2\mathbf{X}^{\top}\mathbf{y}+2\mathbf{X}^{\top}\mathbf{X}\boldsymbol{\beta}=0.\]
+
+<p>This gives the <strong>normal equations</strong>:</p>
+
+\[\mathbf{X}^{\top}\mathbf{X}\boldsymbol{\beta}=\mathbf{X}^{\top}\mathbf{y}.\]
+
+<p>If X has linearly independent columns, the coefficient solution is unique:</p>
+
+\[\hat{\boldsymbol{\beta}}_{\mathrm{OLS}}=(\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}\mathbf{y}.\]
+
+<h4 id="what-if-the-columns-are-dependent">What if the columns are dependent?</h4>
+
+<p>Suppose two feature columns are identical. Their contribution is:</p>
+
+\[\beta_1x+\beta_2x=(\beta_1+\beta_2)x.\]
+
+<p>The predictions depend only on the sum of the coefficients. Coefficients (1, 2) and (2, 1) therefore produce the same predictions.</p>
+
+<p>In this situation, the inverse does not exist and the coefficient solution is not unique. However, least-squares solutions still exist, and their fitted values on X are the same.</p>
+
+<p>In practice, use a least-squares solver rather than explicitly forming the inverse:</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">beta_hat</span> <span class="o">=</span> <span class="n">np</span><span class="p">.</span><span class="n">linalg</span><span class="p">.</span><span class="n">lstsq</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">rcond</span><span class="o">=</span><span class="bp">None</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</code></pre></div></div>
+<h4 id="why-ols-is-also-maximum-likelihood">Why OLS is also maximum likelihood</h4>
+
+<p>Assume independent Gaussian errors with a common positive variance:</p>
+
+\[y_i=\mathbf{x}_i^{\top}\boldsymbol{\beta}+\epsilon_i,\qquad \epsilon_i\overset{\mathrm{iid}}{\sim}\mathcal{N}(0,\sigma^2).\]
+
+<p>For fixed variance, the log-likelihood is:</p>
+
+\[\log L(\boldsymbol{\beta})=-\frac{1}{2\sigma^2}\sum_i(y_i-\mathbf{x}_i^{\top}\boldsymbol{\beta})^2+\mathrm{constant}.\]
+
+<p>Maximizing it is equivalent to minimizing squared error.</p>
+
+<p>We can calculate OLS without assuming Gaussian errors. The Gaussian assumption supplies this particular likelihood interpretation.</p>
+
+<h3 id="74-ridge-lasso-and-their-priors">7.4 Ridge, lasso, and their priors</h3>
+
+<p>Regularization balances fitting the data against limiting the coefficients.</p>
+
+<p><strong>Ridge regression</strong> adds a squared L2 penalty:</p>
+
+\[\hat{\boldsymbol{\beta}}_{\mathrm{ridge}}=\arg\min_{\boldsymbol{\beta}}\left[\|\mathbf{y}-\mathbf{X}\boldsymbol{\beta}\|_2^2+\lambda\|\boldsymbol{\beta}\|_2^2\right].\]
+
+<p><strong>Lasso regression</strong> adds an L1 penalty:</p>
+
+\[\hat{\boldsymbol{\beta}}_{\mathrm{lasso}}=\arg\min_{\boldsymbol{\beta}}\left[\|\mathbf{y}-\mathbf{X}\boldsymbol{\beta}\|_2^2+\lambda\|\boldsymbol{\beta}\|_1\right].\]
+
+<p>A larger lambda places more weight on the penalty. This can reduce overfitting, but an excessively large penalty can cause underfitting.</p>
+
+<h4 id="ridge-comes-from-a-gaussian-prior">Ridge comes from a Gaussian prior</h4>
+
+<p>Suppose the coefficient prior is:</p>
+
+\[\boldsymbol{\beta}\sim\mathcal{N}(0,\tau^2I).\]
+
+<p>With independent Gaussian observation noise, the negative log-posterior, ignoring constants, is:</p>
+
+\[\frac{1}{2\sigma^2}\|\mathbf{y}-\mathbf{X}\boldsymbol{\beta}\|_2^2+\frac{1}{2\tau^2}\|\boldsymbol{\beta}\|_2^2.\]
+
+<p>Multiplying by the positive constant 2 sigma squared gives the ridge objective with:</p>
+
+\[\lambda=\frac{\sigma^2}{\tau^2}.\]
+
+<p>A smaller prior variance expresses a stronger preference for coefficients near zero and therefore produces a stronger penalty.</p>
+
+<p>When all coefficients are penalized and lambda is positive, the solution is:</p>
+
+\[\hat{\boldsymbol{\beta}}_{\mathrm{ridge}}=(\mathbf{X}^{\top}\mathbf{X}+\lambda I)^{-1}\mathbf{X}^{\top}\mathbf{y}.\]
+
+<p>The added diagonal term makes this matrix invertible even when X has dependent columns.</p>
+
+<h4 id="lasso-comes-from-a-laplace-prior">Lasso comes from a Laplace prior</h4>
+
+<p>For independent Laplace priors with scale b:</p>
+
+\[p(\beta_j)=\frac{1}{2b}\exp\left(-\frac{|\beta_j|}{b}\right).\]
+
+<p>The negative log-prior contributes:</p>
+
+\[\frac1b\|\boldsymbol{\beta}\|_1.\]
+
+<p>Combining it with the same Gaussian likelihood gives the lasso objective above with:</p>
+
+\[\lambda=\frac{2\sigma^2}{b}.\]
+
+<p>These constants depend on how the loss is written. Switching from summed squared error to mean squared error changes the corresponding penalty scaling.</p>
+
+<h4 id="why-lasso-can-make-coefficients-exactly-zero">Why lasso can make coefficients exactly zero</h4>
+
+<p>Consider a one-coefficient fitting problem with unregularized objective:</p>
+
+\[(a-\beta)^2.\]
+
+<p>Adding ridge gives:</p>
+
+\[\hat\beta_{\mathrm{ridge}}=\frac{a}{1+\lambda}.\]
+
+<p>This shrinks a nonzero coefficient toward zero.</p>
+
+<p>Adding lasso gives:</p>
+
+\[\hat\beta_{\mathrm{lasso}}=\mathrm{sign}(a)\max\left(|a|-\frac{\lambda}{2},0\right).\]
+
+<p>When the absolute value of a is small enough, the result is exactly zero. This illustrates why lasso can select features, while ridge generally shrinks coefficients without setting them exactly to zero.</p>
+
+<p>In multiple regression with correlated features, the coefficients must be optimized together.</p>
+
+<p>Feature scales also matter because these penalties act directly on coefficient sizes. Features are commonly standardized using training-data statistics, and the intercept is usually left unpenalized.</p>
+
+<p><img src="../assets/img/notes/lecture-03/figure3-ridge-lasso.png" alt="Gaussian and Laplace priors with their corresponding penalties" /></p>
+
+<p><em>Figure 3. A Gaussian prior produces a quadratic penalty. A Laplace prior produces an absolute-value penalty with a corner at zero.</em></p>
 
 <hr />
 
@@ -1369,33 +1142,64 @@ P(\boldsymbol{\beta}).
   <li>OLS is MLE under independent Gaussian noise; ridge and lasso have corresponding MAP interpretations.</li>
 </ul>
 
-<h3 id="check-your-understanding">Check your understanding</h3>
+<h3 id="question-1-what-is-the-shape-of-a-batch-of-grayscale-images">Question 1: What is the shape of a batch of grayscale images?</h3>
 
-<ol>
-  <li>
-    <p><strong>A batch of 64 grayscale $28\times28$ images: what is the tensor’s order and typical PyTorch shape?</strong><br />
-Order 4, shape <code class="language-plaintext highlighter-rouge">(64, 1, 28, 28)</code>.</p>
-  </li>
-  <li>
-    <p><strong>If $\mathbf{X}\in\mathbb{R}^{100\times5}$, what shapes must $\mathbf{w}$ and $\mathbf{z}$ have in $\mathbf{X}\mathbf{w}+b=\mathbf{z}$?</strong><br />
-$\mathbf{w}$ has shape $5\times1$ and $\mathbf{z}$ has shape $100\times1$.</p>
-  </li>
-  <li>
-    <p><strong>You flip a coin 10 times and get 10 heads. What is the Bernoulli MLE? What is the MAP estimate with a Beta$(2,2)$ prior?</strong></p>
-    <d-math block="">
-\hat\theta_{\mathrm{MLE}}=1,
-</d-math>
-    <p>and</p>
-    <d-math block="">
-\hat\theta_{\mathrm{MAP}}
-=
-\frac{10+2-1}{10+2+2-2}
-=
-\frac{11}{12}
-\approx0.917.
-</d-math>
-  </li>
-</ol>
+<p>For 64 grayscale images of size 28 by 28, a common PyTorch shape is:</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>(64, 1, 28, 28)
+</code></pre></div></div>
+
+<p>It is an order-4 tensor. The channel dimension is 1 because the images are grayscale.</p>
+
+<h3 id="question-2-which-shapes-make-the-batch-prediction-work">Question 2: Which shapes make the batch prediction work?</h3>
+
+<p>If X has shape <code class="language-plaintext highlighter-rouge">(100, 5)</code> and w is a column-shaped tensor, w must have shape <code class="language-plaintext highlighter-rouge">(5, 1)</code>.</p>
+
+<p>The product Xw then has shape <code class="language-plaintext highlighter-rouge">(100, 1)</code>, giving one prediction per observation.</p>
+
+<h3 id="question-3-why-can-broadcasting-produce-the-wrong-loss">Question 3: Why can broadcasting produce the wrong loss?</h3>
+
+<p>A target of shape <code class="language-plaintext highlighter-rouge">(5,)</code> and prediction of shape <code class="language-plaintext highlighter-rouge">(5, 1)</code> broadcast to <code class="language-plaintext highlighter-rouge">(5, 5)</code> when subtracted. This compares every prediction with every target.</p>
+
+<p>Make their shapes agree before calculating residuals.</p>
+
+<h3 id="question-4-does-zero-correlation-imply-independence">Question 4: Does zero correlation imply independence?</h3>
+
+<p>No. If X is uniform on [−1, 1] and Y = X squared, their correlation is zero even though Y is determined by X.</p>
+
+<h3 id="question-5-what-does-the-clt-say-becomes-approximately-normal">Question 5: What does the CLT say becomes approximately normal?</h3>
+
+<p>The standardized sample mean across repeated samples—not necessarily the original observations.</p>
+
+<h3 id="question-6-what-happens-after-ten-heads-in-ten-coin-flips">Question 6: What happens after ten heads in ten coin flips?</h3>
+
+<p>The Bernoulli MLE is:</p>
+
+\[\hat\theta_{\mathrm{MLE}}=1.\]
+
+<p>With a Beta(2, 2) prior, the MAP estimate is:</p>
+
+\[\hat\theta_{\mathrm{MAP}}=\frac{10+2-1}{10+2+2-2}=\frac{11}{12}\approx0.917.\]
+
+<p>The prior prevents the MAP estimate in this example from reaching the boundary after a small sample.</p>
+
+<h3 id="question-7-can-r-squared-be-negative">Question 7: Can R-squared be negative?</h3>
+
+<p>Yes. A negative value means the predictions have more squared error than predicting the mean of the evaluated responses.</p>
+
+<h3 id="question-8-what-is-the-main-difference-between-ridge-and-lasso">Question 8: What is the main difference between ridge and lasso?</h3>
+
+<p>Ridge uses a squared L2 penalty and generally shrinks coefficients toward zero. Lasso uses an L1 penalty and can set some coefficients exactly to zero.</p>
+
+<h2 id="references">References</h2>
+
+<ul>
+  <li>Ben Lengerich. <em>Lecture 03: Stats / Linear Algebra Review</em>. STAT 453, University of Wisconsin–Madison, September 10, 2026.</li>
+  <li><a href="https://pytorch.org/docs/stable/index.html">PyTorch documentation</a>.</li>
+  <li>Ian Goodfellow, Yoshua Bengio, and Aaron Courville. <a href="https://www.deeplearningbook.org/"><em>Deep Learning</em></a>. MIT Press, 2016.</li>
+  <li>Christopher M. Bishop. <em>Pattern Recognition and Machine Learning</em>. Springer, 2006.</li>
+  <li>Trevor Hastie, Robert Tibshirani, and Jerome Friedman. <a href="https://hastie.su.domains/ElemStatLearn/"><em>The Elements of Statistical Learning</em></a>. Springer, 2009.</li>
+</ul>
  </d-article>
 
       <d-appendix>

@@ -60,6 +60,15 @@
             ],
             "editors": [
               
+              {
+                "editor": "Shuai Hao"
+              },
+              
+              {
+                "editor": "Jingchu Tan",
+                "editorURL": "https://github.com/CasperTan0130"
+              }
+              
             ],
             "katex": {
               "delimiters": [
@@ -144,9 +153,13 @@
 
 <p>Recurrent neural networks process sequential data one step at a time while carrying information forward through a hidden state. In a traditional encoder-decoder RNN, the encoder must compress information from an entire input sequence into a fixed-length representation before the decoder produces the output.</p>
 
-<p>This becomes difficult for long sequences. For example, translating a word may require information from several different parts of the original sentence, including words that appeared much earlier. If all of that information must pass through one fixed representation, useful long-range information can be lost.</p>
+<p>This becomes difficult for long sequences. For example, translating a word may require information from several different parts of the original sentence, including words that appeared much earlier. The lecture’s example is English to Spanish: “Where is the library?” becomes “¿Dónde está la biblioteca?”, and “Where is the huge public library?” becomes “¿Dónde está la enorme biblioteca pública?”. In both sentences “the” must become the feminine “la” because of “library”, a word that can be several positions away. If all of that information must pass through one fixed representation, useful long-range information can be lost.</p>
 
-<p>Attention was introduced to reduce this bottleneck. Instead of forcing every output prediction to depend on the same compressed representation, the decoder can selectively use different encoder states depending on what it is currently predicting. This idea was introduced for neural machine translation by Bahdanau, Cho, and Bengio <d-cite key="bahdanau2014neural"></d-cite>.</p>
+<p>Attention was introduced to reduce this bottleneck. Instead of forcing every output prediction to depend on the same compressed representation, the decoder can selectively use different encoder states depending on what it is currently predicting. This idea was introduced for neural machine translation by Bahdanau, Cho, and Bengio <d-cite key="bahdanau2014neural"></d-cite>, who describe it as letting the model (soft-)search for the parts of the source sentence that are relevant to predicting a target word.</p>
+
+<p>The lecture shows the evidence from their paper: translation quality, measured by BLEU score, plotted against sentence length. The traditional encoder-decoder RNNs without attention (RNNenc-30 and RNNenc-50) lose quality steadily once sentences grow beyond about 20 words. The attention model trained on sentences of up to 50 words (RNNsearch-50) stays roughly flat all the way to 60 words. This is the fixed-length bottleneck made visible.</p>
+
+<p>In the original construction, the encoder is a <strong>bidirectional RNN</strong>: each encoder state <d-math>h_j</d-math> concatenates a forward and a backward hidden state, so it summarizes the words on both sides of position <d-math>j</d-math>. The decoder is an ordinary forward RNN whose hidden state is updated with the attention-weighted context at every step.</p>
 
 <p>Suppose the encoder produces hidden states</p>
 
@@ -162,11 +175,21 @@ c_i=\sum_{j=1}^{T}\alpha_{ij}h_j,
 
 <p>where the coefficients <d-math>\alpha_{ij}</d-math> describe how important encoder state <d-math>h_j</d-math> is for the current output.</p>
 
-<p>The attention weights are obtained by comparing the current decoder state with each encoder state and normalizing the resulting scores with softmax. The context vector is therefore a weighted mixture of the encoder states rather than a single fixed summary.</p>
+<p>The attention weights are obtained by comparing the current decoder state with each encoder state and normalizing the resulting scores with softmax. In the lecture’s diagram, the score <d-math>e_{ij}</d-math> is produced by a small neural network that takes the previous decoder state <d-math>s_{i-1}</d-math> and the encoder state <d-math>h_j</d-math> as inputs and is trained together with the rest of the model:</p>
 
-<p>This is <strong>soft attention</strong> because every input position can contribute to the context vector. In contrast, <strong>hard attention</strong> makes a discrete decision about which position to use. Hard attention can be easier to interpret, but the discrete selection makes ordinary backpropagation more difficult.</p>
+<d-math block="">
+e_{ij}=\operatorname{NN}(s_{i-1},h_j),
+\qquad
+\alpha_{ij}=\frac{\exp(e_{ij})}{\sum_{k=1}^{T}\exp(e_{ik})}.
+</d-math>
 
-<p>The same idea can also be applied outside language translation. In image captioning, for example, different words in a caption may depend on different spatial regions of the image. Attention allows the model to change which image features it emphasizes as the caption is generated.</p>
+<p>Because the weights are nonnegative and sum to one, the context vector is a <strong>convex combination</strong> of the encoder states rather than a single fixed summary.</p>
+
+<p>This is <strong>soft attention</strong> because every input position can contribute to the context vector. In contrast, <strong>hard attention</strong> makes a zero-one decision about where to attend. The discrete selection is not differentiable, so hard attention is hard to train and requires methods such as reinforcement learning. Its possible benefit is interpretability: the slides show an example from Lei et al. <d-cite key="lei2016rationalizing"></d-cite>, where a model that rates beer reviews selects the phrase “a very pleasant ruby red-amber color” as its justification for a five-star rating of the beer’s look.</p>
+
+<p>Soft attention can be inspected too. The lecture reproduces the attention weights of Bahdanau et al. for an English-to-French sentence as a grid, with one row per French word and one column per English word. Most of the weight lies on the diagonal, because the two languages mostly share word order. It leaves the diagonal exactly where the order differs: “European Economic Area” becomes “zone économique européenne”, and the weights for those three words run in the opposite direction.</p>
+
+<p>The same idea can also be applied outside language translation. In image captioning, the goal is a model that takes in an image and outputs a text caption, and the available tools are CNNs (which turn images into features and can be backpropagated through), RNNs (which generate variable-length output sequences), and embedding tables (which turn numbers into words). A plain CNN-plus-RNN captioner looks at the whole image only once, as a single feature vector of size <d-math>D</d-math>, although different words of the caption depend on different parts of the image. Show, Attend and Tell <d-cite key="xu2015show"></d-cite> fixes this with soft attention. The CNN keeps a grid of <d-math>L</d-math> feature vectors, one per image location, each of size <d-math>D</d-math>. At every step the decoder state produces two distributions: one over the vocabulary, which gives the next word, and one over the <d-math>L</d-math> locations, which gives the attention weights. The weighted combination of the location features is a single <d-math>D</d-math>-dimensional vector that is fed into the next decoder step together with the previous word.</p>
 
 <h2 id="2-from-attention-to-self-attention">2. From attention to self-attention</h2>
 
@@ -290,6 +313,16 @@ T\times T,
 
 <p>The division by <d-math>\sqrt{d_k}</d-math> is important. As the dimension of the query and key vectors increases, unscaled dot products can become large in magnitude. Large values can push softmax into saturated regions with very small gradients. Scaling keeps the scores at a more useful magnitude <d-cite key="vaswani2017attention"></d-cite>.</p>
 
+<p><strong>Why <d-math>\sqrt{d_k}</d-math> and not some other number?</strong> Suppose the entries of <d-math>q</d-math> and <d-math>k</d-math> are independent, with mean 0 and variance 1, which is roughly the situation at initialization. Then each product <d-math>q_\ell k_\ell</d-math> has mean 0 and variance 1, and the dot product adds <d-math>d_k</d-math> of them:</p>
+
+<d-math block="">
+\mathrm{Var}\left(q^\top k\right) = \sum_{\ell=1}^{d_k}\mathrm{Var}\left(q_\ell k_\ell\right) = d_k,
+\qquad
+\mathrm{Var}\left(\frac{q^\top k}{\sqrt{d_k}}\right) = 1.
+</d-math>
+
+<p>With <d-math>d_k = 64</d-math>, the raw scores have standard deviation 8, so two keys can easily differ by 10 or more, and <d-math>e^{10} \approx 22{,}000</d-math> means the softmax puts almost all its weight on one key. Dividing by <d-math>\sqrt{64} = 8</d-math> brings the spread back to about 1 regardless of <d-math>d_k</d-math>. The right panel of Figure 4 (Section 6) measures this with random vectors and 10 keys. At <d-math>d_k=64</d-math>, the largest unscaled attention weight averages 0.86, close to one-hot, while the scaled version averages 0.32. Saturation matters for learning because the derivative of a softmax output <d-math>p</d-math> with respect to its own score is <d-math>p(1-p)</d-math>; in the same simulation this factor for the top key averages 0.09 without scaling and 0.20 with it.</p>
+
 <p>This matrix formulation also explains one major advantage of Transformers: attention for all tokens can be computed with a small number of matrix multiplications, which are highly parallelizable on modern hardware.</p>
 
 <p>The tradeoff is the size of the attention matrix. Because it contains all token-to-token comparisons, standard self-attention requires</p>
@@ -299,6 +332,82 @@ O(T^2)
 </d-math>
 
 <p>computation and memory with respect to sequence length. Doubling the context length therefore produces roughly four times as many pairwise attention scores.</p>
+
+<h3 id="understanding-attention-matrix-dimensions">Understanding Attention Matrix Dimensions</h3>
+
+<p>Keeping track of matrix dimensions helps explain how scaled dot-product attention transforms a sequence of token embeddings.</p>
+
+<p>Let $T$ denote the sequence length, $d_{\mathrm{model}}$ the embedding dimension, $d_k$ the query and key dimension, and $d_v$ the value dimension.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Matrix</th>
+      <th>Shape</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Input embeddings $X$</td>
+      <td>$T \times d_{\mathrm{model}}$</td>
+    </tr>
+    <tr>
+      <td>Query projection $W^q$</td>
+      <td>$d_{\mathrm{model}} \times d_k$</td>
+    </tr>
+    <tr>
+      <td>Key projection $W^k$</td>
+      <td>$d_{\mathrm{model}} \times d_k$</td>
+    </tr>
+    <tr>
+      <td>Value projection $W^v$</td>
+      <td>$d_{\mathrm{model}} \times d_v$</td>
+    </tr>
+    <tr>
+      <td>Queries $Q$</td>
+      <td>$T \times d_k$</td>
+    </tr>
+    <tr>
+      <td>Keys $K$</td>
+      <td>$T \times d_k$</td>
+    </tr>
+    <tr>
+      <td>Values $V$</td>
+      <td>$T \times d_v$</td>
+    </tr>
+    <tr>
+      <td>Attention scores $QK^\top$</td>
+      <td>$T \times T$</td>
+    </tr>
+    <tr>
+      <td>Attention output</td>
+      <td>$T \times d_v$</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Numerical example:</strong> Suppose a sequence contains 10 tokens, each with an embedding dimension of 512. For a single attention head, let $d_k=d_v=64$.</p>
+
+<d-math block="">
+Q,K,V \in \mathbb{R}^{10\times64}
+</d-math>
+
+<p>The attention score matrix has dimensions</p>
+
+<d-math block="">
+QK^\top:
+(10\times64)(64\times10)
+=10\times10.
+</d-math>
+
+<p>After applying row-wise softmax, multiplying the attention weights by the value matrix produces</p>
+
+<d-math block="">
+(10\times10)(10\times64)
+=10\times64.
+</d-math>
+
+<p>Thus, each of the 10 tokens receives a new 64-dimensional representation from one attention head. Concatenating eight such heads produces a $10\times512$ representation before the output projection.</p>
 
 <h3 id="multi-head-attention">Multi-head attention</h3>
 
@@ -336,7 +445,9 @@ Q_h,K_h,V_h
 8\times64=512,
 </d-math>
 
-<p>so concatenating the heads returned the representation to the model dimension of <d-math>512</d-math> <d-cite key="vaswani2017attention"></d-cite>.</p>
+<p>so concatenating the heads returned the representation to the model dimension of <d-math>512</d-math> <d-cite key="vaswani2017attention"></d-cite>. In shapes, one head returns a <d-math>T\times d_v</d-math> matrix, the concatenation of <d-math>H</d-math> heads is <d-math>T\times(d_v\cdot H)</d-math>, and the final linear layer <d-math>W^O</d-math> maps it back to <d-math>T\times d_{\text{model}}</d-math>. The original model chose <d-math>d_v=d_{\text{model}}/H=512/8</d-math> so that no dimension changes across the layer.</p>
+
+<p><strong>What trained heads attend to.</strong> The lecture closes this part with a figure from Vaswani et al.: attention weights from the encoder self-attention in layer 5 of 6, drawn only for the word “making” in a long sentence, with one color per head. Many of the heads attend from “making” to the distant words “more difficult”, completing the phrase “making … more difficult”. This is exactly the kind of long-range dependency that motivated attention in Section 1, and it is resolved in one step rather than through many recurrent updates.</p>
 
 <h2 id="5-building-a-transformer">5. Building a Transformer</h2>
 
@@ -443,6 +554,55 @@ M_{ij}
 
 <p>This causal decoder-style attention is the basic mechanism used in GPT-style language models.</p>
 
+<h3 id="worked-example-causal-self-attention-by-hand">Worked example: causal self-attention by hand</h3>
+
+<p>To see every step with real numbers, take the first three tokens of the lecture’s example, “Where is the”, with 2-dimensional embeddings</p>
+
+<d-math block="">
+x_{\text{Where}} = (1, 0),\qquad x_{\text{is}} = (0, 1),\qquad x_{\text{the}} = (1, 1).
+</d-math>
+
+<p>To keep the arithmetic short, let <d-math>W^q = W^k = W^v = I</d-math>, so that queries, keys and values all equal the embeddings and <d-math>d_k = 2</d-math>. A trained model would learn these matrices; everything below is unchanged except the numbers.</p>
+
+<p><strong>Step 1: scaled scores.</strong> Each entry is <d-math>q_i^\top k_j/\sqrt{2}</d-math>, and <d-math>1/\sqrt{2}\approx 0.707</d-math>:</p>
+
+<d-math block="">
+\frac{QK^\top}{\sqrt{d_k}} =
+\begin{bmatrix}
+0.707 &amp; 0 &amp; 0.707\\
+0 &amp; 0.707 &amp; 0.707\\
+0.707 &amp; 0.707 &amp; 1.414
+\end{bmatrix}.
+</d-math>
+
+<p><strong>Step 2: mask.</strong> Add <d-math>M</d-math>, which puts <d-math>-\infty</d-math> above the diagonal. “Where” may only look at itself, and “is” may not look at “the”.</p>
+
+<p><strong>Step 3: softmax, row by row.</strong> Row 1 has a single allowed entry, so its weight is 1. Row 2 compares <d-math>e^{0}=1</d-math> with <d-math>e^{0.707}\approx 2.028</d-math>, giving weights <d-math>1/3.028 \approx 0.33</d-math> and <d-math>2.028/3.028\approx 0.67</d-math>. Row 3 compares <d-math>e^{0.707}\approx 2.028</d-math> twice with <d-math>e^{1.414}\approx 4.113</d-math>, so the total is <d-math>8.169</d-math> and the weights are about 0.25, 0.25 and 0.50:</p>
+
+<d-math block="">
+\alpha =
+\begin{bmatrix}
+1 &amp; 0 &amp; 0\\
+0.33 &amp; 0.67 &amp; 0\\
+0.25 &amp; 0.25 &amp; 0.50
+\end{bmatrix}.
+</d-math>
+
+<p><strong>Step 4: weighted sum of values.</strong> Each output row is <d-math>a_i = \sum_j \alpha_{ij} v_j</d-math>:</p>
+
+<d-math block="">
+a_{\text{Where}} = (1, 0),\qquad
+a_{\text{is}} = 0.33\,(1,0) + 0.67\,(0,1) = (0.33, 0.67),\qquad
+a_{\text{the}} = 0.25\,(1,0) + 0.25\,(0,1) + 0.50\,(1,1) = (0.75, 0.75).
+</d-math>
+
+<p>Each token’s new representation is a mix of itself and the tokens before it, with more weight on tokens whose keys match its query. “the” attends most to itself because its own key, <d-math>(1,1)</d-math>, has the largest dot product with its query. PyTorch’s <code class="language-plaintext highlighter-rouge">torch.nn.functional.scaled_dot_product_attention(Q, K, V, is_causal=True)</code> returns the same three output rows. The left panel of Figure 4 shows the weights.</p>
+
+<figure id="attention-worked-example">
+  <img src="/dgm-fall-2026/assets/img/notes/lecture-17/attention-worked-example.png" alt="Left: a 3 by 3 lower-triangular heatmap of attention weights for the tokens Where, is, the, with values 1.00; 0.33, 0.67; 0.25, 0.25, 0.50 and masked entries above the diagonal. Right: average largest attention weight versus key dimension for random vectors and 10 keys; the unscaled curve rises from 0.27 to 0.95 while the scaled curve stays near 0.3." style="width:100%;height:auto;" />
+  <figcaption><strong>Figure 4.</strong> Left: the attention weights from the worked example; gray cells are masked. Right: with random queries and keys, unscaled dot products make the softmax increasingly one-hot as <d-math>d_k</d-math> grows, while dividing by <d-math>\sqrt{d_k}</d-math> keeps it stable. Original figure computed for these notes (PyTorch, seed 0).</figcaption>
+</figure>
+
 <h2 id="7-encoding-position">7. Encoding position</h2>
 
 <p>Self-attention and the feed-forward layers do not inherently distinguish sequence order. Without additional positional information, reordering an unmasked input simply reorders the corresponding outputs.</p>
@@ -469,9 +629,25 @@ PE_{(pos,2i+1)}
 
 <p>The same word therefore receives a slightly different input representation depending on its position.</p>
 
-<p>Other approaches are also common. Learned absolute position embeddings assign a trainable vector to each position and were used by BERT and early GPT models. Modern architectures often use relative approaches such as rotary positional embeddings (RoPE) or attention biases such as ALiBi <d-cite key="lengerich2026attention"></d-cite>.</p>
+<p>Other approaches are also common. Learned absolute position embeddings assign a trainable vector to each position and were used by BERT and GPT-1 through GPT-3. They are simple, but there is nothing to use for positions beyond the longest sequence seen in training. Modern architectures often use relative approaches such as rotary positional embeddings (RoPE) or attention biases such as ALiBi <d-cite key="lengerich2026attention"></d-cite>. ALiBi adds no position vectors at all; it subtracts a penalty proportional to the distance between two tokens from each attention score <d-cite key="press2022train"></d-cite>.</p>
 
-<p>Causal models have an additional source of positional information because their mask itself changes with position: token <d-math>i</d-math> can attend to exactly <d-math>i</d-math> positions. However, without a mask or some other positional mechanism, an encoder remains permutation equivariant.</p>
+<p><strong>Why RoPE gives relative position “for free”.</strong> RoPE adds nothing to the input. Instead it rotates each query and key by an angle proportional to its position <d-cite key="su2021roformer"></d-cite>. In two dimensions, with the rotation matrix</p>
+
+<d-math block="">
+R(\phi) = \begin{bmatrix}\cos\phi &amp; -\sin\phi\\ \sin\phi &amp; \cos\phi\end{bmatrix},
+</d-math>
+
+<p>a query at position <d-math>m</d-math> becomes <d-math>R(m\theta)\,q</d-math> and a key at position <d-math>n</d-math> becomes <d-math>R(n\theta)\,k</d-math>. Rotations satisfy <d-math>R(a)^\top R(b) = R(b-a)</d-math>, so the attention score is</p>
+
+<d-math block="">
+\left(R(m\theta)\,q\right)^\top \left(R(n\theta)\,k\right) = q^\top R\left((n-m)\theta\right) k,
+</d-math>
+
+<p>which depends on the two positions only through the offset <d-math>n-m</d-math>. For example, with <d-math>q=(1,2)</d-math>, <d-math>k=(3,-1)</d-math> and <d-math>\theta = 0.5</d-math>, the pairs of positions <d-math>(m,n) = (0,3)</d-math>, <d-math>(2,5)</d-math> and <d-math>(10,13)</d-math> all give the score 7.053, while the unrotated dot product is <d-math>q^\top k = 1</d-math>. Real models split each <d-math>d</d-math>-dimensional query and key into <d-math>d/2</d-math> such pairs, each rotated at its own frequency, as in the sinusoidal encoding above. This is the scheme used by Llama, Qwen, Mistral and most open LLMs today.</p>
+
+<p><strong>Do we even need positional encodings?</strong> The lecture answers with Haviv et al. <d-cite key="haviv2022transformer"></d-cite>, who trained causal language models with no positional encoding at all (“NoPos”) and found that they still learn positional information. Their figure, shown on the slide, probes how well the absolute position of each token can be recovered from the hidden states of every layer. For the NoPos model the error at the input layer is as large as that of a random baseline, but it falls within the first few layers to nearly the level of models with learned or sinusoidal encodings.</p>
+
+<p>The caveat is that this holds for causal models, which have an additional source of positional information because their mask itself changes with position: token <d-math>i</d-math> can attend to exactly <d-math>i</d-math> positions. However, without a mask or some other positional mechanism, an encoder remains permutation equivariant.</p>
 
 <h2 id="8-three-families-of-transformers">8. Three families of Transformers</h2>
 
@@ -574,6 +750,18 @@ Ordinary unmasked self-attention does not inherently encode sequence order, so p
   <li>
     <p><strong>How do encoder-only and decoder-only Transformers differ?</strong><br />
 Encoder-only models use bidirectional attention over the full input. Decoder-only models use causal attention and are trained to predict future tokens.</p>
+  </li>
+  <li>
+    <p><strong>In the worked example, what would change without the causal mask?</strong><br />
+Rows 1 and 2 could also attend to “the”. For example, “Where” would compare <d-math>e^{0.707}</d-math>, <d-math>e^{0}</d-math> and <d-math>e^{0.707}</d-math>, giving weights of about 0.40, 0.20 and 0.40 instead of 1, 0 and 0. Row 3 already sees every token, so it would not change.</p>
+  </li>
+  <li>
+    <p><strong>If the entries of <d-math>q</d-math> and <d-math>k</d-math> have variance 1, what is the standard deviation of <d-math>q^\top k</d-math> when <d-math>d_k=256</d-math>, and what does scaling do?</strong><br />
+The variance is 256, so the standard deviation is 16. Dividing by <d-math>\sqrt{256}=16</d-math> brings it back to 1.</p>
+  </li>
+  <li>
+    <p><strong>Why does a RoPE attention score depend only on the distance between two tokens?</strong><br />
+Both vectors are rotated by angles proportional to their positions, and the dot product of two rotated vectors depends only on the difference of the angles, <d-math>(n-m)\theta</d-math>.</p>
   </li>
 </ol>
  </d-article>
