@@ -1,25 +1,13 @@
 #!/bin/bash
-set -e
-
-# CONFIG
-SITE_DIR="_site"
-TARGET_DIR="../../../Shared/Web_Presence/website/dgm-fall-2026"
-
-# Step 1: Build the site with correct baseurl
-echo "🔧 Building site..."
-bundle exec jekyll build --baseurl /dgm-fall-2026
-
-# Step 2: Copy to main repo
-echo "🚚 Copying to $TARGET_DIR..."
-rm -rf "$TARGET_DIR"/*
-cp -r "$SITE_DIR"/* "$TARGET_DIR"
-
-# Step 3: Commit and push
-echo "📦 Committing and pushing..."
-cd "$TARGET_DIR"
-cd ..
-git add dgm-fall-2026
-git commit -m "🚀 Deploy updated DGM site ($(date +'%Y-%m-%d %H:%M'))" || echo "No changes to commit"
-git push
-
-echo "✅ Done: https://adaptinfer.org/dgm-fall-2026"
+# Retired. Publishing is now automatic: after each push to main, the
+# "Publish to adaptinfer.org" workflow asks AdaptInfer/website to redeploy,
+# and that workflow builds this repo into https://adaptinfer.org/dgm-fall-2026.
+#
+# To republish without a new commit, run the workflow by hand:
+#   gh workflow run notify-lab-site.yml -R AdaptInfer/dgm-fall-2026
+#
+# (The old script built locally and committed a copy into the website repo,
+# which published stale notes whenever the local checkout was behind GitHub.)
+echo "deploy.sh is retired: merges to main publish automatically."
+echo "To republish by hand: gh workflow run notify-lab-site.yml -R AdaptInfer/dgm-fall-2026"
+exit 1

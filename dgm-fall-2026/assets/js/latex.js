@@ -1,1 +1,7 @@
-$(document).ready(function(){document.querySelectorAll("latex-js").forEach(o=>{var e=o.shadowRoot;Array.from(e.childNodes)[3].style.cssText="display: block"})});
+$(document).ready(function () {
+  document.querySelectorAll("latex-js").forEach((latexjs) => {
+    var shadow = latexjs.shadowRoot;
+    var page = Array.from(shadow.childNodes)[3];
+    page.style.cssText = "display: block";
+  });
+});
