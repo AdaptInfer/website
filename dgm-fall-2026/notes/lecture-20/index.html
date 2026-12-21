@@ -468,6 +468,784 @@ We cannot backpropagate through sampling discrete tokens, so the VAE’s reparam
 <p>Subtracting a baseline $b$, such as the average reward, from $R(y)$ reduces the variance of this estimate. InstructGPT used PPO <d-cite key="schulman2017proximal"></d-cite>, a stabilized version of the same update.
 What distinguishes this from SFT is the training targets: RLHF learns from the <strong>model’s own samples</strong>, weighted by reward, not from fixed human responses.</p>
 
+<h4 id="understanding-proximal-policy-optimization-ppo">Understanding Proximal Policy Optimization (PPO)</h4>
+
+<p>The policy gradient introduced above provides a way to improve a
+language model using rewards rather than fixed target responses.
+However, directly applying large policy gradient updates can make
+training unstable. A policy may increase the probability of a
+high-reward response too aggressively, changing its behavior before
+the quality of that change can be evaluated reliably.</p>
+
+<p>Proximal Policy Optimization (PPO)</p>
+<d-cite key="schulman2017proximal"></d-cite>
+<p>addresses this problem by modifying the policy optimization objective
+to discourage excessively large updates.</p>
+
+<h4 id="from-language-generation-to-reinforcement-learning">From Language Generation to Reinforcement Learning</h4>
+
+<p>An autoregressive language model can be interpreted as a reinforcement
+learning policy. At each generation step, the model observes a state
+and selects an action.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Reinforcement learning concept</th>
+      <th>Language model interpretation</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>State</td>
+      <td>The prompt and previously generated tokens</td>
+    </tr>
+    <tr>
+      <td>Action</td>
+      <td>The next generated token</td>
+    </tr>
+    <tr>
+      <td>Policy</td>
+      <td>The model’s next-token probability distribution</td>
+    </tr>
+    <tr>
+      <td>Trajectory</td>
+      <td>A complete generated response</td>
+    </tr>
+    <tr>
+      <td>Reward</td>
+      <td>A score assigned to the response or generation step</td>
+    </tr>
+    <tr>
+      <td>Value function</td>
+      <td>Expected future return from the current state</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>At generation step t, define</p>
+
+<d-math block="">
+s_t=(x,y_1,\ldots,y_{t-1}),
+\qquad a_t=y_t.
+</d-math>
+
+<p>The probability of a complete response is</p>
+
+<d-math block="">
+\pi_\theta(y\mid x)
+=
+\prod_{t=1}^{T}
+\pi_\theta(a_t\mid s_t).
+</d-math>
+
+<p>Taking the logarithm gives</p>
+
+<d-math block="">
+\log\pi_\theta(y\mid x)
+=
+\sum_{t=1}^{T}
+\log\pi_\theta(a_t\mid s_t).
+</d-math>
+
+<p>Consequently, the gradient of the response log-probability can
+be decomposed into token-level gradients:</p>
+
+<d-math block="">
+\nabla_\theta\log\pi_\theta(y\mid x)
+=
+\sum_{t=1}^{T}
+\nabla_\theta\log\pi_\theta(a_t\mid s_t).
+</d-math>
+
+<p>This connects the response-level policy gradient with the
+token-level actions used by a language model.</p>
+
+<h4 id="advantage-is-an-action-better-than-expected">Advantage: Is an Action Better Than Expected?</h4>
+
+<p>A large reward does not necessarily imply that an action was
+particularly good. The action should instead be evaluated relative
+to the expected return from its current state.</p>
+
+<p>The advantage function is defined as</p>
+
+<d-math block="">
+A^\pi(s_t,a_t)
+=
+Q^\pi(s_t,a_t)-V^\pi(s_t),
+</d-math>
+
+<p>where the action-value function Q measures the expected return
+after selecting an action, and the value function V measures
+the expected return from the state under the policy.</p>
+
+<p>A positive advantage indicates that the action performed better
+than expected. A negative advantage indicates that it performed
+worse than expected.</p>
+
+<p>In practice, PPO uses an estimated advantage, denoted by</p>
+
+<d-math block="">
+\hat A_t.
+</d-math>
+
+<p>For example, a simple advantage estimate is the observed
+return minus the estimated state value:</p>
+
+<d-math block="">
+\hat A_t=G_t-V(s_t).
+</d-math>
+
+<p>Suppose the expected return from a state is 0.6.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Observed return</th>
+      <th>Estimated advantage</th>
+      <th>Interpretation</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>0.9</td>
+      <td>0.3</td>
+      <td>Better than expected</td>
+    </tr>
+    <tr>
+      <td>0.6</td>
+      <td>0</td>
+      <td>As expected</td>
+    </tr>
+    <tr>
+      <td>0.2</td>
+      <td>-0.4</td>
+      <td>Worse than expected</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The policy gradient encourages actions with positive advantages
+and discourages actions with negative advantages.</p>
+
+<h4 id="the-probability-ratio">The Probability Ratio</h4>
+
+<p>PPO first collects trajectories using an old version of the policy,
+denoted by <d-math>\pi_{\mathrm{old}}</d-math>.</p>
+
+<p>During optimization, the probability of each sampled action under
+the current policy is compared with its probability under the
+old policy.</p>
+
+<p>Define the probability ratio</p>
+
+<d-math block="">
+\rho_t(\theta)
+=
+\frac{
+\pi_\theta(a_t\mid s_t)
+}{
+\pi_{\mathrm{old}}(a_t\mid s_t)
+}.
+</d-math>
+
+<p>The symbol rho is used here to distinguish the probability
+ratio from the reward model score.</p>
+
+<p>The ratio measures how the probability of the same action
+has changed:</p>
+
+<ul>
+  <li>A ratio equal to 1 means its probability is unchanged.</li>
+  <li>A ratio greater than 1 means its probability has increased.</li>
+  <li>A ratio less than 1 means its probability has decreased.</li>
+</ul>
+
+<p>For example, suppose the old policy assigns probability 0.2
+to a particular token, while the current policy assigns
+probability 0.3 to the same token.</p>
+
+<d-math block="">
+\rho_t=\frac{0.3}{0.2}=1.5.
+</d-math>
+
+<p>The token is now 50 percent more probable than under the
+old policy.</p>
+
+<p>An unclipped surrogate objective is</p>
+
+<d-math block="">
+J^{\mathrm{PG}}(\theta)
+=
+\mathbb{E}_t
+\left[
+\rho_t(\theta)\hat A_t
+\right].
+</d-math>
+
+<p>For a positive advantage, increasing the ratio improves this
+objective. For a negative advantage, decreasing the ratio
+improves it.</p>
+
+<p>However, optimizing this objective too aggressively on a fixed
+batch can move the policy far away from the policy that generated
+the batch.</p>
+
+<h4 id="the-ppo-clipped-objective">The PPO Clipped Objective</h4>
+
+<p>PPO replaces the unclipped surrogate objective with</p>
+
+<d-math block="">
+J^{\mathrm{CLIP}}(\theta)
+=
+\mathbb{E}_t
+\left[
+\min\left(
+\rho_t(\theta)\hat A_t,
+\operatorname{clip}
+(\rho_t(\theta),1-\epsilon,1+\epsilon)
+\hat A_t
+\right)
+\right].
+</d-math>
+
+<p>The clipping operation is defined as</p>
+
+<d-math block="">
+\operatorname{clip}(\rho,1-\epsilon,1+\epsilon)
+=
+\begin{cases}
+1-\epsilon, &amp; \rho &lt; 1-\epsilon,\\
+\rho, &amp; 1-\epsilon\leq\rho\leq1+\epsilon,\\
+1+\epsilon, &amp; \rho &gt; 1+\epsilon.
+\end{cases}
+</d-math>
+
+<p>A commonly used illustrative value is</p>
+
+<d-math block="">
+\epsilon=0.2.
+</d-math>
+
+<p>This produces the clipping interval</p>
+
+<d-math block="">
+[1-\epsilon,1+\epsilon]=[0.8,1.2].
+</d-math>
+
+<p>The minimum operation is important. PPO does not simply replace
+every probability ratio with a clipped ratio. Instead, it uses
+the smaller of the clipped and unclipped objective contributions.</p>
+
+<p>This removes the incentive for excessively large favorable
+changes while retaining the penalty for unfavorable changes.</p>
+
+<h4 id="case-1-positive-advantage">Case 1: Positive Advantage</h4>
+
+<p>Suppose an action has a positive estimated advantage:</p>
+
+<d-math block="">
+\hat A_t=2.
+</d-math>
+
+<p>Let the clipping parameter be 0.2. The objective contribution
+for this sample is</p>
+
+<d-math block="">
+\ell_t(\rho)
+=
+\min\left(
+2\rho,
+2\operatorname{clip}(\rho,0.8,1.2)
+\right).
+</d-math>
+
+<table>
+  <thead>
+    <tr>
+      <th>Probability ratio</th>
+      <th>Unclipped contribution</th>
+      <th>Clipped contribution</th>
+      <th>PPO contribution</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>0.6</td>
+      <td>1.2</td>
+      <td>1.6</td>
+      <td>1.2</td>
+    </tr>
+    <tr>
+      <td>0.9</td>
+      <td>1.8</td>
+      <td>1.8</td>
+      <td>1.8</td>
+    </tr>
+    <tr>
+      <td>1.0</td>
+      <td>2.0</td>
+      <td>2.0</td>
+      <td>2.0</td>
+    </tr>
+    <tr>
+      <td>1.1</td>
+      <td>2.2</td>
+      <td>2.2</td>
+      <td>2.2</td>
+    </tr>
+    <tr>
+      <td>1.2</td>
+      <td>2.4</td>
+      <td>2.4</td>
+      <td>2.4</td>
+    </tr>
+    <tr>
+      <td>1.5</td>
+      <td>3.0</td>
+      <td>2.4</td>
+      <td>2.4</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>When the ratio exceeds 1.2, increasing it further provides
+no additional benefit to this sample’s clipped objective.</p>
+
+<p>For a positive advantage, the expression simplifies to</p>
+
+<d-math block="">
+\ell_t(\rho)
+=
+\hat A_t\min(\rho,1+\epsilon),
+\qquad \hat A_t&gt;0.
+</d-math>
+
+<p>Notice that there is no flat region below 0.8. Reducing the
+probability of a beneficial action is still penalized.</p>
+
+<h4 id="case-2-negative-advantage">Case 2: Negative Advantage</h4>
+
+<p>Now suppose</p>
+
+<d-math block="">
+\hat A_t=-2.
+</d-math>
+
+<p>The sample contribution becomes</p>
+
+<d-math block="">
+\ell_t(\rho)
+=
+\min\left(
+-2\rho,
+-2\operatorname{clip}(\rho,0.8,1.2)
+\right).
+</d-math>
+
+<table>
+  <thead>
+    <tr>
+      <th>Probability ratio</th>
+      <th>Unclipped contribution</th>
+      <th>Clipped contribution</th>
+      <th>PPO contribution</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>0.5</td>
+      <td>-1.0</td>
+      <td>-1.6</td>
+      <td>-1.6</td>
+    </tr>
+    <tr>
+      <td>0.8</td>
+      <td>-1.6</td>
+      <td>-1.6</td>
+      <td>-1.6</td>
+    </tr>
+    <tr>
+      <td>0.9</td>
+      <td>-1.8</td>
+      <td>-1.8</td>
+      <td>-1.8</td>
+    </tr>
+    <tr>
+      <td>1.0</td>
+      <td>-2.0</td>
+      <td>-2.0</td>
+      <td>-2.0</td>
+    </tr>
+    <tr>
+      <td>1.2</td>
+      <td>-2.4</td>
+      <td>-2.4</td>
+      <td>-2.4</td>
+    </tr>
+    <tr>
+      <td>1.5</td>
+      <td>-3.0</td>
+      <td>-2.4</td>
+      <td>-3.0</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Because the advantage is negative, reducing the probability
+of the action improves the unclipped objective.</p>
+
+<p>However, once the probability ratio falls below 0.8, PPO
+provides no additional benefit for decreasing it further.</p>
+
+<p>For a negative advantage,</p>
+
+<d-math block="">
+\ell_t(\rho)
+=
+\hat A_t\max(\rho,1-\epsilon),
+\qquad \hat A_t&lt;0.
+</d-math>
+
+<p>Increasing the probability of a disadvantageous action is
+still penalized, even if the ratio exceeds the upper clipping
+threshold.</p>
+
+<h4 id="how-clipping-changes-the-gradient">How Clipping Changes the Gradient</h4>
+
+<p>Combining the two cases, the sample-level objective is</p>
+
+<d-math block="">
+\ell_t(\rho)
+=
+\begin{cases}
+\hat A_t\min(\rho,1+\epsilon),
+&amp; \hat A_t&gt;0,\\
+\hat A_t\max(\rho,1-\epsilon),
+&amp; \hat A_t&lt;0,\\
+0, &amp; \hat A_t=0.
+\end{cases}
+</d-math>
+
+<p>For a positive advantage, away from the clipping boundary,</p>
+
+<d-math block="">
+\frac{\partial\ell_t}{\partial\rho}
+=
+\begin{cases}
+\hat A_t, &amp; \rho&lt;1+\epsilon,\\
+0, &amp; \rho&gt;1+\epsilon.
+\end{cases}
+</d-math>
+
+<p>For a negative advantage,</p>
+
+<d-math block="">
+\frac{\partial\ell_t}{\partial\rho}
+=
+\begin{cases}
+0, &amp; \rho&lt;1-\epsilon,\\
+\hat A_t, &amp; \rho&gt;1-\epsilon.
+\end{cases}
+</d-math>
+
+<p>The old policy and estimated advantage are held fixed during
+the policy update. Since</p>
+
+<d-math block="">
+\nabla_\theta\rho_t
+=
+\rho_t\nabla_\theta
+\log\pi_\theta(a_t\mid s_t),
+</d-math>
+
+<p>the gradient of an unclipped sample contribution is</p>
+
+<d-math block="">
+\nabla_\theta\ell_t
+=
+\hat A_t\rho_t
+\nabla_\theta\log\pi_\theta(a_t\mid s_t).
+</d-math>
+
+<p>In the flat region, this sample contributes no policy gradient
+through the clipped surrogate objective.</p>
+
+<p>Clipping is therefore a mechanism for changing the optimization
+incentive. It is not a hard constraint requiring every probability
+ratio to remain inside the clipping interval. Other samples and
+shared model parameters may still move the ratio outside it.</p>
+
+<h4 id="a-worked-mini-batch-example">A Worked Mini-batch Example</h4>
+
+<p>Consider three sampled actions with the following probabilities
+and estimated advantages.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Sample</th>
+      <th>Old probability</th>
+      <th>Current probability</th>
+      <th>Advantage</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>0.20</td>
+      <td>0.30</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>0.40</td>
+      <td>0.20</td>
+      <td>-1</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>0.50</td>
+      <td>0.55</td>
+      <td>1</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The probability ratios are</p>
+
+<d-math block="">
+\rho_1=1.5,\qquad
+\rho_2=0.5,\qquad
+\rho_3=1.1.
+</d-math>
+
+<p>Using a clipping parameter of 0.2, the first sample contributes</p>
+
+<d-math block="">
+\ell_1
+=
+\min(1.5\times2,1.2\times2)
+=
+2.4.
+</d-math>
+
+<p>The second sample contributes</p>
+
+<d-math block="">
+\ell_2
+=
+\min(0.5\times(-1),0.8\times(-1))
+=
+-0.8.
+</d-math>
+
+<p>The third sample contributes</p>
+
+<d-math block="">
+\ell_3
+=
+\min(1.1\times1,1.1\times1)
+=
+1.1.
+</d-math>
+
+<p>The average clipped objective is therefore</p>
+
+<d-math block="">
+J^{\mathrm{CLIP}}
+=
+\frac{2.4-0.8+1.1}{3}
+=
+0.9.
+</d-math>
+
+<p>Without clipping, the average objective would instead be</p>
+
+<d-math block="">
+J^{\mathrm{PG}}
+=
+\frac{3.0-0.5+1.1}{3}
+=
+1.2.
+</d-math>
+
+<p>PPO deliberately gives a more conservative estimate of the
+benefit of these policy changes.</p>
+
+<p>If a standard minimization-based optimizer is used, the
+policy loss is the negative of the objective:</p>
+
+<d-math block="">
+\mathcal{L}_{\mathrm{policy}}
+=
+-J^{\mathrm{CLIP}}.
+</d-math>
+
+<h4 id="verifying-the-clipped-objective-in-pytorch">Verifying the Clipped Objective in PyTorch</h4>
+
+<p>The following example reproduces the mini-batch calculation.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="kn">import</span> <span class="nn">torch</span>
+
+<span class="n">old_prob</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">0.20</span><span class="p">,</span> <span class="mf">0.40</span><span class="p">,</span> <span class="mf">0.50</span><span class="p">])</span>
+<span class="n">new_prob</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">0.30</span><span class="p">,</span> <span class="mf">0.20</span><span class="p">,</span> <span class="mf">0.55</span><span class="p">])</span>
+<span class="n">advantage</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">])</span>
+
+<span class="n">epsilon</span> <span class="o">=</span> <span class="mf">0.2</span>
+
+<span class="n">ratio</span> <span class="o">=</span> <span class="n">new_prob</span> <span class="o">/</span> <span class="n">old_prob</span>
+
+<span class="n">unclipped</span> <span class="o">=</span> <span class="n">ratio</span> <span class="o">*</span> <span class="n">advantage</span>
+
+<span class="n">clipped</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">clamp</span><span class="p">(</span>
+    <span class="n">ratio</span><span class="p">,</span>
+    <span class="nb">min</span><span class="o">=</span><span class="mi">1</span> <span class="o">-</span> <span class="n">epsilon</span><span class="p">,</span>
+    <span class="nb">max</span><span class="o">=</span><span class="mi">1</span> <span class="o">+</span> <span class="n">epsilon</span>
+<span class="p">)</span> <span class="o">*</span> <span class="n">advantage</span>
+
+<span class="n">objective</span> <span class="o">=</span> <span class="n">torch</span><span class="p">.</span><span class="n">minimum</span><span class="p">(</span>
+    <span class="n">unclipped</span><span class="p">,</span>
+    <span class="n">clipped</span>
+<span class="p">).</span><span class="n">mean</span><span class="p">()</span>
+
+<span class="n">policy_loss</span> <span class="o">=</span> <span class="o">-</span><span class="n">objective</span>
+
+<span class="k">print</span><span class="p">(</span><span class="s">"Ratios:"</span><span class="p">,</span> <span class="n">ratio</span><span class="p">)</span>
+<span class="k">print</span><span class="p">(</span><span class="s">"Unclipped:"</span><span class="p">,</span> <span class="n">unclipped</span><span class="p">)</span>
+<span class="k">print</span><span class="p">(</span><span class="s">"Clipped:"</span><span class="p">,</span> <span class="n">clipped</span><span class="p">)</span>
+<span class="k">print</span><span class="p">(</span><span class="s">"PPO objective:"</span><span class="p">,</span> <span class="n">objective</span><span class="p">.</span><span class="n">item</span><span class="p">())</span>
+<span class="k">print</span><span class="p">(</span><span class="s">"Policy loss:"</span><span class="p">,</span> <span class="n">policy_loss</span><span class="p">.</span><span class="n">item</span><span class="p">())</span>
+</code></pre></div></div>
+
+<p>The expected objective is approximately 0.9, and the policy
+loss is approximately -0.9.</p>
+
+<p>In actual language model implementations, probability ratios
+are typically computed from log-probabilities for numerical
+stability:</p>
+
+<d-math block="">
+\rho_t
+=
+\exp\left(
+\log\pi_\theta(a_t\mid s_t)
+-
+\log\pi_{\mathrm{old}}(a_t\mid s_t)
+\right).
+</d-math>
+
+<p>This example isolates the policy objective. A complete PPO
+implementation also needs trajectory generation, advantage
+estimation, value function training, and any additional
+regularization terms.</p>
+
+<h4 id="old-policy-versus-reference-policy">Old Policy versus Reference Policy</h4>
+
+<p>An important distinction in RLHF is that the old policy used
+by PPO and the frozen reference policy used by KL regularization
+serve different purposes.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>Old policy</th>
+      <th>Reference policy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Notation</td>
+      <td>pi_old</td>
+      <td>pi_ref</td>
+    </tr>
+    <tr>
+      <td>Purpose</td>
+      <td>Records the policy that generated the current rollout batch</td>
+      <td>Anchors the model to its initial aligned behavior</td>
+    </tr>
+    <tr>
+      <td>Updated during training?</td>
+      <td>Refreshed when new rollout batches are collected</td>
+      <td>Usually remains frozen</td>
+    </tr>
+    <tr>
+      <td>Used in</td>
+      <td>PPO probability ratio</td>
+      <td>KL regularization</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The PPO ratio compares the current model with a recent
+version of itself:</p>
+
+<d-math block="">
+\rho_t
+=
+\frac{
+\pi_\theta(a_t\mid s_t)
+}{
+\pi_{\mathrm{old}}(a_t\mid s_t)
+}.
+</d-math>
+
+<p>The RLHF regularization term compares the current policy
+with a fixed reference model:</p>
+
+<d-math block="">
+\beta\,
+\mathrm{KL}
+\left(
+\pi_\theta(\cdot\mid x)
+\Vert
+\pi_{\mathrm{ref}}(\cdot\mid x)
+\right).
+</d-math>
+
+<p>The two mechanisms operate on different time scales.
+PPO clipping discourages excessively aggressive updates
+relative to the rollout policy. KL regularization discourages
+large cumulative deviations from the reference model.</p>
+
+<p>Small individual updates can accumulate into a large overall
+change. Consequently, PPO clipping alone does not replace
+reference-policy regularization.</p>
+
+<p>In an RLHF implementation, a KL-based penalty can be included
+in the rewards used to estimate advantages. It should not
+automatically be added a second time if it has already been
+incorporated into those rewards.</p>
+
+<h4 id="ppo-in-the-rlhf-training-pipeline">PPO in the RLHF Training Pipeline</h4>
+
+<p>A typical PPO-based RLHF iteration involves the following steps:</p>
+
+<ol>
+  <li>Collect responses from the current rollout policy.</li>
+  <li>Score the generated responses using the reward model.</li>
+  <li>Incorporate the reference-policy KL penalty into the rewards.</li>
+  <li>Estimate the advantage of each sampled token.</li>
+  <li>Optimize the PPO clipped policy objective over the batch.</li>
+  <li>Update the value function.</li>
+  <li>Collect a new batch using the updated policy.</li>
+</ol>
+
+<p>This distinguishes PPO-based RLHF from supervised fine-tuning,
+which learns from fixed demonstrations, and from DPO, which
+directly optimizes a preference-pair objective.</p>
+
+<p>PPO makes policy optimization more conservative, but it cannot
+guarantee that the reward itself represents human intentions.
+Even a carefully stabilized policy update can optimize an
+imperfect reward model. This leads to the reward over-optimization
+problem discussed in the next section.</p>
+
+<p>For further details, see <a href="https://arxiv.org/abs/1707.06347">Schulman et al., Proximal Policy
+Optimization Algorithms (2017)</a>,
+particularly Section 3.</p>
+
 <h3 id="53-pushed-too-far-the-policy-hacks-the-reward">5.3 Pushed too far, the policy hacks the reward</h3>
 
 <p>Because the reward model only approximates what people want, a policy that optimizes it hard enough finds outputs the reward model overrates. This is Goodhart’s law, and its symptom is a reward-model score that keeps rising while human ratings fall <d-cite key="gao2023scaling"></d-cite>.</p>
