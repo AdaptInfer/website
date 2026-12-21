@@ -445,6 +445,480 @@ C_{\text{out}} \times C_{\text{in}} \times K \times K + C_{\text{out}}
 
 <p><strong>Data augmentation</strong> trains the model on label-preserving transformations, such as suitable shifts or crops, so it can learn to give consistent predictions across those variations. This encourages robustness but does not guarantee perfect invariance.</p>
 
+<h3 id="62-translation-equivariance-and-invariance">6.2 Translation Equivariance and Invariance</h3>
+
+<p>Weight sharing allows a convolutional kernel to detect the same local
+pattern at different spatial locations. However, detecting a feature
+at different locations is not the same as producing an identical
+output regardless of its location.</p>
+
+<p>This distinction motivates two important concepts: translation
+equivariance and translation invariance.</p>
+
+<h4 id="mathematical-definitions">Mathematical Definitions</h4>
+
+<p>Let <d-math>T_{\Delta}</d-math> denote a translation operator that
+shifts an input by a displacement of <d-math>\Delta</d-math>.</p>
+
+<p>A function F is <strong>translation equivariant</strong> if</p>
+
+<d-math block="">
+F(T_{\Delta}x)=T_{\Delta}F(x).
+</d-math>
+
+<p>In other words, translating the input produces a corresponding
+translation of the output.</p>
+
+<p>A function F is <strong>translation invariant</strong> if</p>
+
+<d-math block="">
+F(T_{\Delta}x)=F(x).
+</d-math>
+
+<p>In this case, translating the input does not change the output.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>Input transformation</th>
+      <th>Output behavior</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Equivariance</td>
+      <td>Translate the input</td>
+      <td>The output translates correspondingly</td>
+    </tr>
+    <tr>
+      <td>Invariance</td>
+      <td>Translate the input</td>
+      <td>The output remains unchanged</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>These properties are useful for different image tasks. Object detection
+and segmentation require information about spatial locations, whereas
+image classification often benefits from predictions that are insensitive
+to an object’s location.</p>
+
+<h4 id="why-convolution-is-translation-equivariant">Why Convolution Is Translation Equivariant</h4>
+
+<p>Consider the single-channel cross-correlation operation introduced in
+Section 5.2, with stride 1 and shared kernel weights:</p>
+
+<d-math block="">
+F(A)[i,j]
+=
+\sum_u\sum_v K[u,v]A[i+u,j+v]+b.
+</d-math>
+
+<p>Define a spatial translation by</p>
+
+<d-math block="">
+(T_{\Delta}A)[i,j]
+=
+A[i-\Delta_i,j-\Delta_j].
+</d-math>
+
+<p>Assume an infinite spatial grid, so boundary effects can be ignored.
+Applying the same convolutional layer to the translated input gives</p>
+
+<d-math block="">
+\begin{aligned}
+F(T_{\Delta}A)[i,j]
+&amp;=
+\sum_u\sum_v K[u,v]
+(T_{\Delta}A)[i+u,j+v]+b\\
+&amp;=
+\sum_u\sum_v K[u,v]
+A[i+u-\Delta_i,j+v-\Delta_j]+b\\
+&amp;=
+F(A)[i-\Delta_i,j-\Delta_j]\\
+&amp;=
+(T_{\Delta}F(A))[i,j].
+\end{aligned}
+</d-math>
+
+<p>Therefore,</p>
+
+<d-math block="">
+\boxed{
+F(T_{\Delta}A)=T_{\Delta}F(A)
+}
+</d-math>
+
+<p>under the stated assumptions.</p>
+
+<p>The key reason is parameter sharing: the kernel weights do not
+depend on the absolute spatial coordinates of the input.</p>
+
+<p>The same argument applies to true convolution and extends to
+multiple input and output channels.</p>
+
+<p>Pointwise activation functions, such as ReLU and tanh, also commute
+with translations. Consequently, stacking stride-1 convolutional
+layers and pointwise nonlinearities preserves this property when
+boundary effects are absent.</p>
+
+<h4 id="a-numerical-example-of-translation-equivariance">A Numerical Example of Translation Equivariance</h4>
+
+<p>Consider the following two-dimensional input:</p>
+
+<d-math block="">
+A=
+\begin{bmatrix}
+0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;1&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0
+\end{bmatrix}.
+</d-math>
+
+<p>Let the kernel be</p>
+
+<d-math block="">
+K=
+\begin{bmatrix}
+1&amp;2\\
+3&amp;4
+\end{bmatrix}.
+</d-math>
+
+<p>Using cross-correlation with stride 1, no padding, and no bias,
+the output is</p>
+
+<d-math block="">
+F(A)=
+\begin{bmatrix}
+4&amp;3&amp;0&amp;0\\
+2&amp;1&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0
+\end{bmatrix}.
+</d-math>
+
+<p>Now translate the input one pixel to the right:</p>
+
+<d-math block="">
+A'=
+\begin{bmatrix}
+0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;0&amp;1&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0\\
+0&amp;0&amp;0&amp;0&amp;0
+\end{bmatrix}.
+</d-math>
+
+<p>Applying the same kernel gives</p>
+
+<d-math block="">
+F(A')=
+\begin{bmatrix}
+0&amp;4&amp;3&amp;0\\
+0&amp;2&amp;1&amp;0\\
+0&amp;0&amp;0&amp;0
+\end{bmatrix}.
+</d-math>
+
+<p>The nonzero pattern in the output has shifted one position to the
+right, exactly matching the translation of the input.</p>
+
+<p>Notice that the two output matrices are not identical:</p>
+
+<d-math block="">
+F(A')\neq F(A).
+</d-math>
+
+<p>This example demonstrates equivariance rather than invariance.</p>
+
+<h4 id="how-stride-affects-translation-equivariance">How Stride Affects Translation Equivariance</h4>
+
+<p>A convolutional layer with stride greater than one evaluates
+the kernel only at selected spatial positions.</p>
+
+<p>Consider a one-dimensional input and a kernel of size one
+whose weight is one. With stride 2, the layer simply selects
+every second input element, starting at the first element.</p>
+
+<p>For the input</p>
+
+<d-math block="">
+x=(0,1,0,0,0,0),
+</d-math>
+
+<p>the output is</p>
+
+<d-math block="">
+F_2(x)=(0,0,0).
+</d-math>
+
+<p>Translate the input one position to the right:</p>
+
+<d-math block="">
+T_1x=(0,0,1,0,0,0).
+</d-math>
+
+<p>The resulting output becomes</p>
+
+<d-math block="">
+F_2(T_1x)=(0,1,0).
+</d-math>
+
+<p>The translated output cannot be obtained by shifting the original
+all-zero output.</p>
+
+<p>Therefore, a strided convolution is not generally equivariant
+to arbitrary one-pixel translations.</p>
+
+<p>More generally, for stride S, equivariance is preserved for
+translations that are integer multiples of S, provided that
+boundary effects are ignored:</p>
+
+<d-math block="">
+F_S(T_{Sm}x)=T_mF_S(x).
+</d-math>
+
+<p>A translation of S input positions corresponds to a translation
+of one output position.</p>
+
+<h4 id="how-padding-and-boundaries-affect-equivariance">How Padding and Boundaries Affect Equivariance</h4>
+
+<p>The earlier proof assumed an infinite spatial grid. Real images,
+however, have finite dimensions.</p>
+
+<p>Zero padding introduces artificial values outside the original
+image. When a feature moves toward the edge, the convolutional
+kernel may interact with padded zeros instead of actual pixels.</p>
+
+<p>For example, consider a one-dimensional kernel with weights
+(1, 1, 1), stride 1, and zero padding of size one.</p>
+
+<p>For the input</p>
+
+<d-math block="">
+x=(0,0,1),
+</d-math>
+
+<p>the output is</p>
+
+<d-math block="">
+F(x)=(0,1,1).
+</d-math>
+
+<p>A zero-filled translation one position to the right removes
+the nonzero element from the finite input:</p>
+
+<d-math block="">
+T_1x=(0,0,0).
+</d-math>
+
+<p>Therefore,</p>
+
+<d-math block="">
+F(T_1x)=(0,0,0).
+</d-math>
+
+<p>However, translating the original output gives</p>
+
+<d-math block="">
+T_1F(x)=(0,0,1).
+</d-math>
+
+<p>These two results differ.</p>
+
+<p>Thus, even stride-1 convolution can fail to be exactly
+translation equivariant on a finite image.</p>
+
+<p>Exact equivariance depends on the boundary convention.
+Circular padding, for example, preserves equivariance to
+circular translations when stride is one.</p>
+
+<h4 id="does-max-pooling-guarantee-translation-invariance">Does Max-Pooling Guarantee Translation Invariance?</h4>
+
+<p>Max-pooling can reduce sensitivity to small translations,
+but it does not guarantee invariance to every translation.</p>
+
+<p>Consider one-dimensional max-pooling with kernel size 2
+and stride 2.</p>
+
+<p>For the input</p>
+
+<d-math block="">
+x=(1,0,0,0),
+</d-math>
+
+<p>max-pooling produces</p>
+
+<d-math block="">
+P(x)=(1,0).
+</d-math>
+
+<p>Translate the nonzero element one position to the right:</p>
+
+<d-math block="">
+T_1x=(0,1,0,0).
+</d-math>
+
+<p>The pooled output remains unchanged:</p>
+
+<d-math block="">
+P(T_1x)=(1,0).
+</d-math>
+
+<p>The feature has moved within the same pooling window.</p>
+
+<p>Now translate the original input two positions to the right:</p>
+
+<d-math block="">
+T_2x=(0,0,1,0).
+</d-math>
+
+<p>The pooled output becomes</p>
+
+<d-math block="">
+P(T_2x)=(0,1).
+</d-math>
+
+<p>Once the feature crosses a pooling-window boundary,
+the output changes.</p>
+
+<p>This demonstrates that local max-pooling can provide
+insensitivity to certain small translations, but it
+does not establish global translation invariance.</p>
+
+<p>The same issue applies to local average-pooling with
+nonoverlapping windows.</p>
+
+<h4 id="global-average-pooling-and-translation-invariance">Global Average Pooling and Translation Invariance</h4>
+
+<p>Unlike local pooling, global average pooling summarizes
+an entire spatial feature map into a single value per channel.</p>
+
+<p>For a feature map with height H and width W,</p>
+
+<d-math block="">
+G(A)_c=
+\frac{1}{HW}
+\sum_{i=1}^{H}\sum_{j=1}^{W} A_{c,i,j}.
+</d-math>
+
+<p>If a spatial translation only rearranges the feature-map
+entries without removing or changing their values, then</p>
+
+<d-math block="">
+\begin{aligned}
+G(T_{\Delta}A)_c
+&amp;=
+\frac{1}{HW}
+\sum_{i=1}^{H}\sum_{j=1}^{W}
+(T_{\Delta}A)_{c,i,j}\\
+&amp;=
+\frac{1}{HW}
+\sum_{i=1}^{H}\sum_{j=1}^{W}
+A_{c,i,j}\\
+&amp;=G(A)_c.
+\end{aligned}
+</d-math>
+
+<p>For example,</p>
+
+<d-math block="">
+A=
+\begin{bmatrix}
+0&amp;0&amp;0\\
+1&amp;4&amp;0\\
+0&amp;0&amp;0
+\end{bmatrix},
+\qquad
+A'=
+\begin{bmatrix}
+0&amp;0&amp;0\\
+0&amp;1&amp;4\\
+0&amp;0&amp;0
+\end{bmatrix}.
+</d-math>
+
+<p>Although the two feature maps differ spatially, their
+global averages are identical:</p>
+
+<d-math block="">
+G(A)=G(A')=\frac{5}{9}.
+</d-math>
+
+<p>Combining an equivariant feature extractor F with an
+invariant aggregation operation G gives</p>
+
+<d-math block="">
+\begin{aligned}
+(G\circ F)(T_{\Delta}x)
+&amp;=G(F(T_{\Delta}x))\\
+&amp;=G(T_{\Delta}F(x))\\
+&amp;=G(F(x)).
+\end{aligned}
+</d-math>
+
+<p>This provides a mathematical explanation of how an equivariant
+feature extractor can be used to construct an invariant predictor.</p>
+
+<p>However, exact invariance still depends on the earlier layers
+preserving the assumed translation property. Stride, cropping,
+and boundary effects can prevent this condition from holding.</p>
+
+<h4 id="summary-of-spatial-transformation-properties">Summary of Spatial Transformation Properties</h4>
+
+<table>
+  <thead>
+    <tr>
+      <th>Operation</th>
+      <th>Translation property</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Stride-1 convolution</td>
+      <td>Equivariant under suitable boundary conditions</td>
+    </tr>
+    <tr>
+      <td>Pointwise ReLU or tanh</td>
+      <td>Preserves translation equivariance</td>
+    </tr>
+    <tr>
+      <td>Strided convolution</td>
+      <td>Generally equivariant only to appropriately aligned translations</td>
+    </tr>
+    <tr>
+      <td>Local max-pooling</td>
+      <td>Can reduce sensitivity to some small translations</td>
+    </tr>
+    <tr>
+      <td>Local average-pooling</td>
+      <td>Can reduce sensitivity but does not guarantee invariance</td>
+    </tr>
+    <tr>
+      <td>Global average-pooling</td>
+      <td>Invariant to spatial rearrangements of a fixed feature map</td>
+    </tr>
+    <tr>
+      <td>Global max-pooling</td>
+      <td>Invariant to spatial rearrangements of a fixed feature map</td>
+    </tr>
+    <tr>
+      <td>Flatten followed by a dense layer</td>
+      <td>Generally sensitive to spatial position</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The main distinction is that equivariance preserves information
+about where a feature appears, whereas invariance removes
+dependence on its location.</p>
+
+<p>CNNs use weight sharing to provide a useful inductive bias,
+but their overall transformation properties depend on the
+complete architecture rather than convolution alone.</p>
+
 <h2 id="7-cnns-and-backpropagation">7. CNNs and Backpropagation</h2>
 
 <p>Backpropagation in CNNs uses the same multivariable chain rule as before, with one additional constraint: weights are shared. Because one kernel weight is reused in multiple positions, the gradient for that weight must collect contributions from every computational path in which the shared weight appears.</p>
