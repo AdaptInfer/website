@@ -46,9 +46,18 @@ on:
       - "!lighthouse_results/**"
       - "!README.md"
   workflow_dispatch:
+  # Sent by AdaptInfer/dgm-fall-2026 after each push to main, so merged course
+  # changes go live without anyone running deploy.sh by hand.
+  repository_dispatch:
+    types: [course-updated]
 
 permissions:
   contents: write
+
+# Pushes here and course updates can arrive together; deploy one at a time.
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -84,6 +93,25 @@ jobs:
         run: |
           echo "📦 Copying prebuilt subsite..."
           cp -r ./dgm-fall-2025 ./_site/dgm-fall-2025
+      # STAT 453 Fall 2026 is built from its own repo at deploy time, after the
+      # CSS purge (which only scans this site's CSS). Replaces the old deploy.sh,
+      # which committed a prebuilt copy into dgm-fall-2026/ from one machine.
+      - name: Checkout STAT 453 course site
+        uses: actions/checkout@v4
+        with:
+          repository: AdaptInfer/dgm-fall-2026
+          path: _course_src/dgm-fall-2026
+      - name: Setup Ruby for course site
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: _course_src/dgm-fall-2026
+      - name: Build STAT 453 course site into /dgm-fall-2026
+        working-directory: _course_src/dgm-fall-2026
+        run: |
+          bundle exec jekyll build --baseurl /dgm-fall-2026 -d "$GITHUB_WORKSPACE/_site/dgm-fall-2026"
+          test -f "$GITHUB_WORKSPACE/_site/dgm-fall-2026/index.html"
       - name: Deploy 🚀
         if: github.event_name != 'pull_request'
         uses: JamesIves/github-pages-deploy-action@v4
