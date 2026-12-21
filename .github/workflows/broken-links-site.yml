@@ -43,4 +43,7 @@ jobs:
         with:
           fail: true
           # only check local links
-          args: --offline --remap '_site(/?.*)/assets/(.*) _site/assets/$2' --verbose --no-progress '_site/**/*.html'
+          # Course subsites use their own relative asset paths, which the remap
+          # below would wrongly point at the lab site's assets; skip them here
+          # (the source link check skips them too).
+          args: --offline --remap '_site(/?.*)/assets/(.*) _site/assets/$2' --exclude-path '_site/dgm-fall-2025' --exclude-path '_site/fm-spring-2026' --verbose --no-progress '_site/**/*.html'
