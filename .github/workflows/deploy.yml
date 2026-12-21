@@ -55,8 +55,10 @@ permissions:
   contents: write
 
 # Pushes here and course updates can arrive together; deploy one at a time.
+# Grouped by ref so pull-request test builds never queue behind (or replace)
+# a real deploy of master.
 concurrency:
-  group: deploy-site
+  group: deploy-site-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
