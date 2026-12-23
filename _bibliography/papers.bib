@@ -101,6 +101,20 @@
 }
 
 
+@inproceedings{liu2026olive,
+    title = {OLIVE: Online Low-Rank Incremental Learning for Efficient Adaptive Exoskeletons},
+    booktitle = {Companion of the 2026 ACM International Joint Conference on Pervasive and Ubiquitous Computing (UbiComp Companion 2026)},
+    author = {Liu, Dong and Yu, Yanxuan and Lengerich, Ben and Geng, Tong and Wu, Ying Nian},
+    abstract = {Wearable exoskeleton systems hold promise for restoring mobility in individuals with physical impairments, yet most existing controllers rely on static gait policies that cannot adapt to dynamic real-world environments or individual user characteristics. We present OLIVE (Online Low-rank Incremental Learning for Efficient Adaptive Exoskeletons), a parameter-efficient online adaptation framework that continuously personalizes exoskeleton control during deployment. OLIVE decomposes the adaptive component of the control policy into a low-rank residual form $\Delta W = A_t B_t^\top$ with rank $r \ll \min(d,k)$, reducing the online update cost from $\mathcal{O}(dk)$ to $\mathcal{O}(r(d+k))$ while preserving the stability of a pretrained base controller $W_0$. Parameters are updated through a reward-shaped policy gradient driven purely by on-body sensor feedback, including EMG, IMU, and vibration signals, eliminating dependence on offline reference trajectories. A gating mechanism modulates the strength of personalization based on the contextual state, while a dynamic rank scheduler adapts the update dimensionality to terrain complexity. It allocates minimal capacity on simple flat terrain and expands to higher-rank updates on demanding uneven surfaces, enabling robust performance across flat walking, stair navigation, slopes, and uneven terrain. Experiments on the wearable platform demonstrate that OLIVE achieves improvements of 13, 22, and 15 percentage points in gait smoothness, effort reduction, and motion stability over the strongest baseline, respectively. It converges within approximately 1,800 walking steps with an end-to-end latency of 7.4 ms. Our code implementation is available at https://github.com/FastLM/OLIVE.},
+    pages = {12--16},
+    year = {2026},
+    doi = {10.1145/3798063.3837134},
+  bibtex_show = {true},
+  html = {https://dl.acm.org/doi/10.1145/3798063.3837134},
+  pdf = {https://arxiv.org/pdf/2606.05234},
+  code = {https://github.com/FastLM/OLIVE},
+}
+
 @article{liu2026mka,
     title = {MKA: Memory-Keyed Attention for Efficient Long-Context Reasoning},
     journal={ACM International Conference on Computing Frontier (CF 2026)},
